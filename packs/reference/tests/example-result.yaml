@@ -1,0 +1,25 @@
+# E2E scenario for the reference `result: true` construct (example-result).
+#
+# Defining construct: the declared run result. Asserts the marked sink
+# completes with its summary line recorded and the run completes — the engine
+# then persists that output as the run's result.
+name: Reference — declared run result
+description: >
+  Triggers example-result and asserts the result-marked summarize node
+  completes with its summary output, and the run completes.
+pipeline: reference:pipelines/example-result.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: summarize
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: summarize
+      contains: "run result"
+
+  - wait_run_state:
+      state: completed

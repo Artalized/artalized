@@ -1,0 +1,124 @@
+# Artalized native pack -- the Run Fix Helper (REQ-PLATFORM-083).
+#
+# Started by the server verb `runs.fix` for one failed node of a failed run. It explains
+# the cause in plain language and proposes at most one remedy (a diff, corrected inputs or
+# a pack capability to grant). Nothing is written until the person approves at the review
+# gate.
+#
+# Topology:
+#
+#   [begin] -> [stage] -> [propose:agent] -> [render] -> [gate:review] -> [apply]
+#
+# [stage] reads the failure context file the server wrote under the workspace; it never
+# writes. [propose] is the only LLM step. [render] validates that the answer carries at most
+# one remedy, builds the diff and the follow-up offer, and never writes. When the gate is
+# rejected with `{"edited_content": "<text>"}` the review loop-back delivers it via
+# $ARTALIZED_ADDITIONAL_CONTEXT and render adopts it verbatim.
+#
+# [gate] approves or rejects. The client implements reject and abandon as `runs.cancel`, so
+# [apply] never runs and the workspace stays byte-identical.
+#
+# [apply] is the only writing step, confined to the workspace. A `diff` remedy is written
+# only if the target is unchanged since the proposal (sha256 guard). A diff to a first-party
+# pack's pipeline YAML is written to its copy under `.artalized/pipelines/`, never to the
+# pack. A `grant` remedy is never applied: the result carries the `artalized pack grant`
+# command for the owner to run. An `inputs` remedy writes nothing.
+#
+# `user_invocable: false`: started from a failed run, not the launcher.
+
+pipeline:
+  id: run-fix-helper
+  pack: artalized/artalized
+  user_invocable: false
+
+  # Declared without defaults: the server refuses a trigger that omits one before any node runs.
+  inputs:
+    failure_context_file:
+      type: text
+      label: "Workspace file holding the failure context"
+      source: external
+
+    failed_run_id:
+      type: text
+      label: "The failed run"
+      source: external
+
+    node_id:
+      type: text
+      label: "The failed node"
+      source: external
+
+  nodes:
+    begin:
+      uuid: 3a9d51c8-7e24-4b60-a1f9-c58e02d7b413
+      type: start
+      run_lane: main
+
+    stage:
+      uuid: 8f1c6e32-b405-4d97-93a8-0e7d2b5c4a61
+      type: script
+      label: "Read the failure context"
+      script: "artalized:nodes/run-fix-helper/scripts/run_fix_helper_pipeline.py"
+      input:
+        step: "stage"
+        upstream_output: "${nodes.begin.output}"
+        failure_context_file: "${pipeline.failure_context_file}"
+        failed_run_id: "${pipeline.failed_run_id}"
+        node_id: "${pipeline.node_id}"
+      outputs:
+        failure_context: {type: string}
+        failure_reason: {type: string, required: false}
+
+    propose:
+      uuid: d46b0a95-2c7f-4e18-b3d0-96a1f8e57c20
+      type: agent
+      contract: run-fix-helper-propose
+      label: "Explain the failure and propose one fix"
+      # Agent nodes get no upstream-output injection, so the failure reason travels as
+      # additional context; the scripted mock profile keys its branches on it.
+      additional_context: >-
+        Explain why node ${pipeline.node_id} of run ${pipeline.failed_run_id} failed and
+        propose at most one fix. Failure: ${nodes.stage.failure_reason}
+      input:
+        failure_context: "${nodes.stage.failure_context}"
+
+    render:
+      uuid: 52e7a1d9-0b68-4c3f-8a14-f3c9d06e7b85
+      type: script
+      label: "Build the proposal and diff"
+      script: "artalized:nodes/run-fix-helper/scripts/run_fix_helper_pipeline.py"
+      input:
+        step: "render"
+        failure_context: "${nodes.stage.failure_context}"
+        label: "${nodes.propose.label}"
+        cause: "${nodes.propose.cause}"
+        remedy_kind: "${nodes.propose.remedy_kind}"
+        summary: "${nodes.propose.summary}"
+        target: "${nodes.propose.target}"
+        edit: "${nodes.propose.edit}"
+        proposed_content: "${nodes.propose.proposed_content}"
+        corrected_inputs: "${nodes.propose.corrected_inputs}"
+        capability: "${nodes.propose.capability}"
+        pack: "${nodes.propose.pack}"
+      outputs:
+        proposal: {type: string}
+
+    gate:
+      uuid: b0c83f57-91d2-4a6e-8f35-7e2a4d1c9b06
+      type: review
+      label: "Review the proposed fix"
+      input:
+        subject: "${nodes.render.proposal}"
+
+    apply:
+      uuid: 6e2d9b14-f7a3-4085-bc61-a9d03e8f5c72
+      type: script
+      label: "Write the approved fix"
+      script: "artalized:nodes/run-fix-helper/scripts/run_fix_helper_pipeline.py"
+      input:
+        step: "apply"
+        upstream_output: "${nodes.gate.output}"
+      outputs:
+        result: {type: string}
+        applied: {type: string}
+        file: {type: string, required: false}

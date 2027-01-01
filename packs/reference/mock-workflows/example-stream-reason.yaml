@@ -1,0 +1,21 @@
+name: example-stream-reason
+description: >
+  Minimal streaming scenario for the reference pack. Emits several reasoning /
+  tool-call lines on stdout (with a per-line delay) so the streaming binding
+  splits them into ordered incremental output chunks that the engine emits live
+  and persists for replay. The final line is the structured result the engine
+  validates against the binding-resolved contract. Also echoes input through
+  write_output to demonstrate the MCP tool-call path.
+stdout_delay_ms: 80
+stdout:
+  - "Reasoning: reading the upstream input to understand the request."
+  - "[tool] write_output — recording the processed result."
+  - "Reasoning: composing the final structured answer."
+  - '{"processed_output": "Streamed reasoning through the example agent."}'
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: "processed_output"
+          value: "Processed: ${input_preview}"

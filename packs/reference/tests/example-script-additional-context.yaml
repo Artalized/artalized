@@ -1,0 +1,29 @@
+# E2E scenario for the reference `script` + `additional_context` construct
+# (example-script-additional-context).
+#
+# Defining construct: a genuinely-executed script node that reads its resolved
+# `additional_context` from the ARTALIZED_ADDITIONAL_CONTEXT env var. Asserts the
+# `consume` node completes and its recorded output carries the concrete resolved
+# upstream value (`resolved:upstream-42`), proving the reference was substituted
+# before delivery — not the raw `${nodes.produce.output}` template.
+name: Reference — script additional_context delivery
+description: >
+  Triggers example-script-additional-context and asserts the consuming script
+  node completes with the resolved additional_context value echoed from the
+  ARTALIZED_ADDITIONAL_CONTEXT env var, and the run completes.
+pipeline: reference:pipelines/example-script-additional-context.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: consume
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: consume
+      contains: "context=resolved:upstream-42"
+
+  - wait_run_state:
+      state: completed

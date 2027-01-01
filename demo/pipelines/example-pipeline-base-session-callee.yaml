@@ -1,0 +1,46 @@
+# Demo sub-pipeline — the receiving half of the reference pack's
+# `example-pipeline-base-session` cross-boundary example (REQ-PIPELINE-079).
+# Invoked by that pipeline's `sub` node; not a user-facing scenario on its
+# own (`user_invocable: false`, mirroring `sub-validate.yaml`'s convention).
+#
+# Declares a pipeline-level `session` input — a distinct kind from `text`,
+# `choice`, `number`, `boolean` and `branch`: it may only be supplied by a
+# caller's `base_session`, never by an external trigger or a human, and it
+# never appears in this pipeline's own launcher form. `step` consumes it via
+# `base_session: inputs.caller_session` — the `inputs.` prefix disambiguates
+# the reference against a node id and keeps it statically checkable.
+#
+# Same mock-scope caveat as the caller: under `binding_profile: mock` the
+# scripted mock agent has no `--resume` flag, so this reference demonstrates
+# the declaration and wiring of the handed-down session, not a warm cache.
+#
+# This pipeline is part of the demo project (artalized/demo). It is copied
+# into the demo workspace by demo/setup.sh and registered by demo/register.sh
+# alongside the reference pack's example-pipeline-base-session.
+
+pipeline:
+  id: example-pipeline-base-session-callee
+  pack: artalized/demo
+  user_invocable: false
+  # Declared here (not only inherited from the caller): absent a trigger-time
+  # override, a nested run resolves the CALLEE's own declared profile, not
+  # the caller's, so this also lets the pipeline stub-run standalone (the CI
+  # enumeration gate, REQ-PIPELINE-071 AC-009, covers every shipped pipeline
+  # on its own, not only reachable through the nested-run boundary).
+  binding_profile: mock
+
+  inputs:
+    caller_session:
+      type: session
+      source: caller
+      label: "Session handed down from the caller"
+
+  nodes:
+    step:
+      uuid: f158d0e8-d72e-4172-a777-cbe00d3be984
+      type: agent
+      contract: analyse
+      context: shared
+      base_session: inputs.caller_session
+      input:
+        text: "callee turn, resuming the caller's handed-down session"

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "publishers": {
+    "artalized": {
+      "name": "Artalized",
+      "public_key": "ed25519:3vWMoiJD/Myt62mpFIuiBxyAkkWevVcnigIIzdTEMuQ="
+    }
+  }
+}

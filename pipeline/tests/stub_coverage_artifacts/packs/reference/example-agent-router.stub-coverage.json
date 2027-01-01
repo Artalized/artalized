@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "gate=approved": {
+      "expected_terminals": [
+        "approved"
+      ],
+      "forced_node": "gate",
+      "forced_value": "approved"
+    },
+    "gate=rejected": {
+      "expected_terminals": [
+        "rejected"
+      ],
+      "forced_node": "gate",
+      "forced_value": "rejected"
+    }
+  },
+  "pipeline": "example-agent-router"
+}

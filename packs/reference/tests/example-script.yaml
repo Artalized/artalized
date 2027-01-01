@@ -1,0 +1,24 @@
+# E2E scenario for the reference `script` construct (example-script).
+#
+# Defining construct: the deterministic script node. Asserts the script node
+# completes and its stdout is recorded as the node output.
+name: Reference — script node
+description: >
+  Triggers example-script and asserts the script node completes with its echoed
+  marker in the recorded output, and the run completes.
+pipeline: reference:pipelines/example-script.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: run
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: run
+      contains: "script node executed"
+
+  - wait_run_state:
+      state: completed

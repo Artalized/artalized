@@ -1,0 +1,12 @@
+# Mock wiring for the example `example-optional-instruction-files` pipeline.
+#
+# The mock agent runs no real session and loads nothing, so the optional
+# entries are not resolved under this binding; it proves the declaration parses
+# and that an absent file does not stop the run.
+
+binding:
+  pipeline: example-optional-instruction-files
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

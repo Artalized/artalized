@@ -1,0 +1,11 @@
+# Mock wiring for the example `example-repositories` pipeline (REQ-PIPELINE-153).
+#
+# The mock agent runs no real session and loads no instruction text, so the linked instruction file
+# is declared and checked at startup but never read under this binding.
+
+binding:
+  pipeline: example-repositories
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

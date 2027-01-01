@@ -1,0 +1,11 @@
+# Mock wiring for the example `example-exercises` pipeline.
+#
+# Maps the `example-exercises-router` contract to its scripted mock workflow
+# under `mock-workflows/`, whose routing follows the request text.
+
+binding:
+  pipeline: example-exercises
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-exercises-router: mock:example-exercises-router

@@ -1,0 +1,49 @@
+# Reference pack example — `interpolate_inputs:` on `type: agent` nodes in isolation.
+#
+# Demonstrates the opt-in interpolation mode (REQ-PIPELINE-065): two sibling agent
+# nodes fed the identical upstream output, one with `interpolate_inputs: true`
+# (its resolved `changelog` value is embedded directly into the prompt at build
+# time, no `read_input` round trip) and one omitting the field (the pre-existing
+# default -- the agent retrieves the value via `read_input`). Both modes coexist
+# on this one pipeline with no code change between runs, and both run against the
+# same upstream node, so the two nodes' behavior is directly comparable.
+#
+# `binding_profile: mock` keeps out-of-the-box demo runs on the scripted mock
+# workflow (no real LLM required); see
+# the benchmark results of REQ-PIPELINE-065
+# for the real-LLM measurement this recommendation is based on.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-interpolated-inputs
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: interpolate_inputs on agent nodes.'
+  keywords:
+    - reference
+    - example
+    - interpolation
+    - inputs
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 095997a1-a93f-4a17-b634-90e4de4947f9
+      type: start
+      run_lane: main
+
+    summarise_interpolated:
+      uuid: 8eda78ec-d7e1-4e5d-be8f-96d48736e9e4
+      type: agent
+      interpolate_inputs: true
+      prompt: "Summarise the changelog below in exactly one sentence."
+      input:
+        changelog: "${nodes.begin.output}"
+
+    summarise_read_input:
+      uuid: dcd7565d-609f-4d15-886f-80ed91642ea9
+      type: agent
+      prompt: "Summarise the changelog below in exactly one sentence."
+      input:
+        changelog: "${nodes.begin.output}"

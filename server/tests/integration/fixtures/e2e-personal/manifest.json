@@ -1,0 +1,7 @@
+{
+  "name": "e2e-personal",
+  "version": "0.1.0",
+  "supported_artalized_version": ">=0.1.0, <0.2.0",
+  "ai_tool": "claude",
+  "description": "Test fixture: the two pipelines the personal-pipeline end-to-end test runs from a personal pack source"
+}

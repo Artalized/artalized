@@ -1,0 +1,45 @@
+# E2E scenario for the reference activatable-watch construct
+# (example-conditional-watchdog, pipeline id conditional-watchdog-demo).
+#
+# Defining construct: arming a watchdog after a setup phase. The watch `guard`
+# (branch `guard`) has an incoming edge, so it is dormant at registration and armed
+# only when the run reaches it; arming is non-blocking and records the marker
+# output `watch:guard:activated`. `post_arm` runs immediately after, proving
+# activation does not block the run. Firing is out of scope (git.commit watch firing
+# is not implemented server-side), so the scenario asserts arm + post_arm only.
+#
+# Note: the scenario filename (example-conditional-watchdog) deliberately differs
+# from the pipeline id (conditional-watchdog-demo) — the `pipeline:` field below
+# names the registered config to bind, which is why explicit binding is required
+# for pack scenarios.
+name: Reference — conditional watchdog (armed)
+description: >
+  Triggers example-conditional-watchdog and asserts setup completes, the watch
+  guard activates (output watch:guard:activated), post_arm runs (non-blocking
+  activation), and the run completes. Armed/activated only, not fired.
+pipeline: reference:pipelines/example-conditional-watchdog.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: setup
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: guard
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: guard
+      contains: "watch:guard:activated"
+
+  - wait_state:
+      node: post_arm
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

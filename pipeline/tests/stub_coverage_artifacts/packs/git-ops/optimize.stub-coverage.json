@@ -1,0 +1,35 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "hitl_approval=approved": {
+      "expected_terminals": [
+        "summarize"
+      ],
+      "forced_node": "hitl_approval",
+      "forced_value": "approved"
+    },
+    "hitl_approval=rejected": {
+      "expected_terminals": [
+        "summarize"
+      ],
+      "forced_node": "hitl_approval",
+      "forced_value": "rejected"
+    },
+    "route_approval=approval-needed": {
+      "expected_terminals": [
+        "reject_cleanup"
+      ],
+      "forced_node": "route_approval",
+      "forced_value": "approval-needed"
+    },
+    "route_approval=auto": {
+      "expected_terminals": [
+        "summarize"
+      ],
+      "forced_node": "route_approval",
+      "forced_value": "auto"
+    }
+  },
+  "pipeline": "optimize"
+}

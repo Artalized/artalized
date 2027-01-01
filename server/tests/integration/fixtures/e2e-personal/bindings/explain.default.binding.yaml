@@ -1,0 +1,7 @@
+# Real wiring for the e2e-personal `explain` pipeline: the agent node runs a real
+# `claude` session. `ai_tool` inherits `claude` from the pack manifest and the
+# contract resolves to this pack's own `e2e-explain-answer` contract, so nothing is restated.
+
+binding:
+  pipeline: explain
+  profile: default

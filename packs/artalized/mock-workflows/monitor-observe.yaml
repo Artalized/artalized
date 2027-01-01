@@ -1,0 +1,26 @@
+name: monitor-observe
+description: >
+  Deterministic scenario for the Autonomous Pipeline Monitor's `observe` node
+  mock profile. The pack-level e2e test harness (packs/artalized/tests/monitor.yaml)
+  triggers this pipeline with no `target_run_id` supplied, so this scenario
+  exercises the "no target to observe" defensive path from the node's own
+  context.md: read the declared input, find it empty, and report via
+  `summary` rather than calling the monitor-specific tools with an empty
+  target_run_id (which the real tool implementation rejects outright).
+  The `list_target_run_node_outputs` / `propose_or_apply_node_amendment`
+  tools themselves are exercised directly and thoroughly in
+  `server/tests/test_mcp.py`; a genuine two-pipeline concurrent-monitoring
+  run is demonstrated end-to-end by `demo/scripts/monitor-demo.py`.
+stdout_delay_ms: 50
+stdout:
+  - "Observing target run..."
+branches:
+  - default: true
+    steps:
+      - tool: read_input
+        args:
+          name: "target_run_id"
+      - tool: write_output
+        args:
+          name: "summary"
+          value: "No target_run_id supplied; nothing to observe."

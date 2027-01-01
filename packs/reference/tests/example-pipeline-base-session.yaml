@@ -1,0 +1,24 @@
+# E2E scenario for the reference cross-boundary base-session construct
+# (example-pipeline-base-session / example-pipeline-base-session-callee).
+#
+# Defining construct: a `pipeline` node's `base_session:` hands its named
+# ancestor's session down to the callee, which declares receiving it as a
+# `type: session, source: caller` pipeline-level input consumed by a
+# shared-context node. Asserts the `sub` node completes (the callee run
+# reached completed) and the run completes (AC-001/AC-002).
+name: Reference — cross-boundary base session
+description: >
+  Triggers example-pipeline-base-session and asserts the sub node completes
+  (its callee child run completed) and the parent run completes.
+pipeline: reference:pipelines/example-pipeline-base-session.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: sub
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

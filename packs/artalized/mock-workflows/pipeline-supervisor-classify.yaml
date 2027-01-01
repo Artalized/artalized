@@ -1,0 +1,49 @@
+name: pipeline-supervisor-classify
+description: >
+  Deterministic scenario for the pipeline supervisor classifier's mock profile (REQ-CLI-035). The
+  mock can only branch on input content, so a demo or test places a marker in the recorded
+  evidence: `supervision-demo-product`, `supervision-demo-driver` or `supervision-demo-environment`
+  yields that classification, and anything else yields `unclassified`. A pending watchdog
+  (`"watchdog_pending": true` in the evidence) wins over every marker, as the real node's rules
+  say. The scripted final message ends with the fenced json block the node's
+  `output_delivery: final_message` reads. This file enumerates the markers; regenerate the branches
+  together rather than editing one.
+stdout_delay_ms: 50
+stdout:
+  - "Classifying the recorded evidence..."
+branches:
+  - regex: '(?s)^(?=.*watchdog_pending\W+true)'
+    stdout:
+      - 'Classifying the recorded evidence (watchdog pending)...'
+      - '```json'
+      - '{"classification": "unclassified", "evidence": ["Mock: the node watchdog has not recorded its outcome."], "reason": "awaiting_watchdog"}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*supervision-demo-product\b)'
+    stdout:
+      - 'Classifying the recorded evidence (product marker)...'
+      - '```json'
+      - '{"classification": "product", "evidence": ["Mock: the failing node reports a defect in the pipeline definition under test."], "reason": "Mock: the recorded evidence points at the product behaviour."}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*supervision-demo-driver\b)'
+    stdout:
+      - 'Classifying the recorded evidence (driver marker)...'
+      - '```json'
+      - '{"classification": "driver_or_fixture", "evidence": ["Mock: the recorded input comes from the scripted scenario, not from the product."], "reason": "Mock: the recorded evidence points at the driver or fixture."}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*supervision-demo-environment\b)'
+    stdout:
+      - 'Classifying the recorded evidence (environment marker)...'
+      - '```json'
+      - '{"classification": "environment_or_configuration", "evidence": ["Mock: the failing node records an environmental failure class."], "reason": "Mock: the recorded evidence points at the machine or its configuration."}'
+      - '```'
+    steps: []
+  - default: true
+    stdout:
+      - "Classifying the recorded evidence..."
+      - '```json'
+      - '{"classification": "unclassified", "evidence": ["Mock: the recorded evidence carries no scenario marker."], "reason": "Mock: the evidence does not settle the classification."}'
+      - '```'
+    steps: []

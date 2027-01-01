@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "non-interactive-run-takes-the-declared-outcome": {
+      "mode": "snapshot-only",
+      "description": "A non-interactive run: the gate takes decision=auto with no prompt.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {
+              "message": "seed",
+              "files": {
+                "README.md": "reference exercise\n"
+              }
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "type": "run_status",
+          "equals": "completed"
+        },
+        {
+          "type": "node_output_contains",
+          "node": "report",
+          "text": "decision=auto"
+        }
+      ],
+      "non_interactive": true
+    },
+    "interactive-run-asks-the-human": {
+      "mode": "snapshot-only",
+      "description": "An interactive run: the gate asks and the answer reaches the report.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {
+              "message": "seed",
+              "files": {
+                "README.md": "reference exercise\n"
+              }
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "type": "run_status",
+          "equals": "completed"
+        },
+        {
+          "type": "node_output_contains",
+          "node": "report",
+          "text": "decision=yes"
+        }
+      ],
+      "answers": [
+        {
+          "match": "Proceed",
+          "response": "yes"
+        }
+      ]
+    }
+  }
+}

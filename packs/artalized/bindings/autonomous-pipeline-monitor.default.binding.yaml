@@ -1,0 +1,9 @@
+# Production wiring for the Autonomous Pipeline Monitor (REQ-PLATFORM-030): the observing agent
+# runs on the real `claude` ai_tool from its co-located node bundle under `packs/artalized/nodes/`.
+
+binding:
+  pipeline: autonomous-pipeline-monitor
+  profile: default
+  ai_tool: claude
+  resolve:
+    monitor-observe: artalized:monitor-observe

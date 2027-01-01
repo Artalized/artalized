@@ -1,0 +1,23 @@
+name: Agent Watchdog — code failure is still repaired
+description: >
+  Triggers agent-watchdog, whose deploy node fails from its own code. The
+  failure is classified code_or_definition, so the Agent Watchdog still
+  dispatches repair: deploy recovers through the bound skill and announce
+  runs. Contrast with environmental_not_repaired, where no repair starts.
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: deploy
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: announce
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed
+      timeout_s: 30

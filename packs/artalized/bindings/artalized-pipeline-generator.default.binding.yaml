@@ -1,0 +1,16 @@
+# Production wiring for the `artalized-pipeline-generator` pipeline.
+#
+# Maps the contract to the co-located node bundle under
+# `prefabs/artalized/nodes/artalized-pipeline-generator/` (`artalized:artalized-pipeline-generator`),
+# whose `context.md` carries the agent's brief. That self-containment is the point: resolving inside the pack makes the pipeline work in any workspace.
+#
+# `streaming: true` surfaces the agent's messages live in the run monitor as it composes
+# them; without it a gated, multi-turn conversation reads as a hang between turns.
+
+binding:
+  pipeline: artalized-pipeline-generator
+  profile: default
+  ai_tool: claude
+  streaming: true
+  resolve:
+    artalized-pipeline-generator: artalized:artalized-pipeline-generator

@@ -1,0 +1,10 @@
+# Real wiring for the example `example-fork-session` pipeline: forks,
+# `agent_environment: isolated` and each node's `tools:` are applied to real
+# `claude` sessions.
+
+binding:
+  pipeline: example-fork-session
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-analyse: acme:example-analyse

@@ -1,0 +1,232 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "title": "Artalized Pack Manifest",
+  "description": "Schema for a pack's manifest.json. Unknown top-level fields are tolerated so a newer pack can carry fields an older platform ignores; the declared fields below are validated.",
+  "definitions": {
+    "config_source_file": {
+      "type": "object",
+      "description": "A configuration file of a pack's config_sources, with the conditions under which it is read.",
+      "required": ["file"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1, "description": "Workspace-relative path." },
+        "scope": { "type": "string", "minLength": 1, "description": "Informational label (for example project or user), recorded with the file on the run." },
+        "external": { "type": "boolean", "description": "Informational: whether the file is state a tool keeps outside the repository under some configuration." },
+        "locations": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Where the file is read from under each value of the pack's 'location_selector'. Within the selected set the locations are tried by ascending 'order' and the first existing file holds the file. Requires 'location_selector' on config_sources.",
+          "items": {
+            "type": "object",
+            "required": ["footprint", "path", "kind", "order"],
+            "additionalProperties": false,
+            "properties": {
+              "footprint": { "type": "string", "minLength": 1, "description": "The value of the location selector this location belongs to." },
+              "path": { "type": "string", "minLength": 1, "description": "In-tree: a workspace-relative path, never starting with ~. Companion: a path whose last segment, the name of a JSON file, is joined to the directory the 'find' command prints." },
+              "kind": { "enum": ["in-tree", "companion"], "description": "in-tree is read from the workspace; companion is read from the directory the 'find' command prints." },
+              "order": { "type": "integer", "minimum": 1, "description": "Ascending: the first existing file of the selected set wins. Unique within one footprint." },
+              "find": { "type": "string", "minLength": 1, "description": "Required for companion, forbidden for in-tree. A command run once per run tree with the workspace as working directory, inside the sandbox of a script node; its stdout is the absolute companion directory. A failing command refuses the run." }
+            },
+            "allOf": [
+              { "if": { "properties": { "kind": { "const": "companion" } }, "required": ["kind"] }, "then": { "required": ["find"] } },
+              { "if": { "properties": { "kind": { "const": "in-tree" } }, "required": ["kind"] }, "then": { "not": { "required": ["find"] } } }
+            ]
+          }
+        },
+        "conditions": {
+          "type": "array",
+          "description": "Every condition must hold for the file to be read; evaluated in order against the files declared before this one.",
+          "items": {
+            "type": "object",
+            "required": ["key", "op"],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)*$",
+                "description": "Dotted key whose value is compared."
+              },
+              "op": { "enum": ["==", "!=", "truthy"], "description": "truthy fails for an empty value and for the texts false, False and 0; any other value passes." },
+              "literal": { "type": ["string", "number", "boolean"], "description": "The compared text; required for == and !=, absent for truthy." },
+              "operand_files": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 },
+                "description": "Earlier 'files' paths the value is read from, the later file winning. Omitted: every earlier file."
+              },
+              "absent_value": { "type": ["string", "number", "boolean"], "description": "The value when no named file holds the key. Omitted: the empty text." }
+            }
+          }
+        }
+      }
+    }
+  },
+  "type": "object",
+  "required": ["name"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The pack name; a single directory name."
+    },
+    "version": {
+      "type": "string",
+      "description": "The pack's own version."
+    },
+    "description": {
+      "type": "string",
+      "description": "One line saying what the pack is for; shown on the Packs screen and searched alongside the pack name."
+    },
+    "requires": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Platform features this pack needs (names from the platform feature list). The platform refuses the pack, naming every feature it lacks, instead of failing later."
+    },
+    "supported_artalized_version": {
+      "type": "string",
+      "description": "Version range of the platform this pack is compatible with."
+    },
+    "supported_build_identity": {
+      "type": "object",
+      "description": "Range of an external build identity the pack requires, with the remedy shown when it is outside that range.",
+      "properties": {
+        "range": { "type": "string" },
+        "remedy": { "type": "string" }
+      }
+    },
+    "ai_tool": {
+      "type": "string",
+      "description": "The AI tool the pack's agent nodes target."
+    },
+    "builds": {
+      "type": "object",
+      "description": "Named builds selecting a subset of the pack's pipelines by a workspace setting.",
+      "additionalProperties": { "type": "object" }
+    },
+    "line_of_work": {
+      "type": "object",
+      "description": "How the runs of the pack's pipelines group into lines of work; validated in full by the pack line-of-work parser."
+    },
+    "config_sources": {
+      "type": "object",
+      "description": "Workspace files that hold configuration, and which dotted key of them each of the pack's pipeline config settings reads. At run start the server resolves each mapped setting from these files, then from the <stem>.config.json default. The values are recorded in plain text on the run, so a setting must never map a secret.",
+      "required": ["settings"],
+      "anyOf": [{ "required": ["files"] }, { "required": ["resolve"] }],
+      "additionalProperties": false,
+      "properties": {
+        "resolve": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A command the pack declares, run once per run tree at run start with the workspace as working directory, inside the sandbox of a script node (bounded timeout). It prints one JSON object {\"<setting id>\": <value>, ...} of the effective values; each is validated against the setting's declared type and allowed 'values'. A key it omits falls back to the <stem>.config.json default, a key that is no declared setting is ignored with a warning, and a failing command, a non-object output or a value of the wrong type refuses the run. When declared it is the single source of the pack's sourced settings and 'files' are not read for values. It must not print a secret: the run records values in plain text."
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "type": "string", "minLength": 1 },
+              { "$ref": "#/definitions/config_source_file" }
+            ]
+          },
+          "description": "Workspace-relative paths in overlay order, the later file winning per key. An entry is a path or an object with the path as 'file' and optional 'conditions', 'external' and 'locations'. Never absolute and never containing '..', and each path is declared once. A file that does not exist is skipped, and a file a condition leaves out is never read; one that is read, exists and does not parse refuses the run."
+        },
+        "location_selector": {
+          "type": "object",
+          "description": "The setting that picks which 'locations' set of a file applies: its value is read from 'operand_files' (the later file winning, from their in-tree locations) and a location applies when its 'footprint' equals it. Required when a file declares 'locations' and refused when none does; its operand files carry no conditions and name one in-tree path per order.",
+          "required": ["key", "operand_files"],
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)*$",
+              "description": "Dotted key whose value selects the location set."
+            },
+            "operand_files": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 },
+              "description": "Declared 'files' paths (without conditions) the value is read from."
+            },
+            "absent_value": { "type": ["string", "number", "boolean"], "description": "The value when no operand file holds the key. Omitted: the empty text." }
+          }
+        },
+        "settings": {
+          "type": "object",
+          "description": "Maps a pipeline config setting id to the dotted key it reads. Each id is declared in a <stem>.config.json of the pack.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["key"],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)*$",
+                "description": "Dotted key of the workspace files, for example review.mode."
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": ["string", "number", "boolean"] },
+                "description": "Allowed values. A workspace value outside the list refuses the run, and a when: literal outside it is refused at startup."
+              }
+            }
+          }
+        }
+      }
+    },
+    "generator": {
+      "type": "object",
+      "description": "Declares that this extension pack generates another pack from the workspace's own inputs. The platform runs the command in a sandbox and publishes the result under the generated pack name.",
+      "required": ["pack", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "pack": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the generated pack. A single directory name that differs from the declaring pack and collides with no other pack."
+        },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Program and arguments that produce the pack. Exactly one argument element contains the {output} placeholder, replaced with the directory the generator writes the pack into."
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "What the generator reads; these feed the content key of the generated pack.",
+          "properties": {
+            "paths": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "description": "Workspace-relative paths or globs the generator reads. Never absolute and never containing '..'."
+            },
+            "settings": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)*$" },
+              "description": "Dotted workspace setting names the generator reads."
+            }
+          }
+        },
+        "requires": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Platform features the generator needs. Generation is refused, naming every missing feature, before anything is generated."
+        },
+        "runtime_paths": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Workspace-relative paths or globs the generated pipelines read at run time, checked when a run is dispatched."
+        },
+        "executables": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$" },
+          "description": "Bare command names the generated pack's command nodes may run."
+        }
+      }
+    }
+  }
+}

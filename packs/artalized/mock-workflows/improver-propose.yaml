@@ -1,0 +1,108 @@
+name: improver-propose
+description: >
+  Deterministic scenario for the pipeline improver's propose agent mock
+  profile. Reads all eight declared inputs, then always proposes the same
+  concrete, real edit (or, when the usage analysis carries a non-empty
+  administration list, an `offload` edit): adding a missing `label` to a named node (rulebook
+  R1), reported via the structured `edit` output rather than a direct file
+  edit -- the mock-agent tool set has no file-editing tool, so the
+  measurement runner (task 04's `apply_proposal` step) applies the
+  described edit to `scratch_pipeline_path` on the agent's behalf. This
+  gives the pack e2e test harness (packs/artalized/tests/) a deterministic,
+  observable "keep" outcome without a live LLM.
+stdout_delay_ms: 50
+stdout:
+  - "Proposing one change..."
+branches:
+  - contains: "\"counts\": {\""
+    steps:
+      - tool: read_input
+        args:
+          name: "mode"
+      - tool: read_input
+        args:
+          name: "scratch_pipeline_path"
+      - tool: read_input
+        args:
+          name: "last_measurement"
+      - tool: read_input
+        args:
+          name: "failed_checks"
+      - tool: read_input
+        args:
+          name: "rulebook_path"
+      - tool: read_input
+        args:
+          name: "reverted_hypotheses"
+      - tool: read_input
+        args:
+          name: "kept_so_far"
+      - tool: read_input
+        args:
+          name: "usage_analysis"
+      - tool: write_output
+        args:
+          name: "category"
+          value: "offload"
+      - tool: write_output
+        args:
+          name: "change_summary"
+          value: "offload: move the first administration step of target_node into a script node"
+      - tool: write_output
+        args:
+          name: "target_nodes"
+          value: "[\"target_node\", \"prepare_target\"]"
+      - tool: write_output
+        args:
+          name: "rationale"
+          value: "target_node spends tool calls on administration a script node does deterministically; offloading it cuts tool calls and tokens."
+      - tool: write_output
+        args:
+          name: "edit"
+          value: "{\"offload\": {\"agent_node\": \"target_node\", \"position\": \"before\", \"script_node_id\": \"prepare_target\", \"script_node\": {\"type\": \"script\", \"label\": \"Prepare Target\", \"command\": \"echo prepared\", \"outputs\": {\"facts\": {\"type\": \"string\"}}}, \"agent_input\": {\"facts\": \"${nodes.prepare_target.facts}\"}, \"agent_prompt_field\": \"prompt\", \"agent_prompt\": \"Use the facts input instead of gathering them yourself.\"}}"
+  - default: true
+    steps:
+      - tool: read_input
+        args:
+          name: "mode"
+      - tool: read_input
+        args:
+          name: "scratch_pipeline_path"
+      - tool: read_input
+        args:
+          name: "last_measurement"
+      - tool: read_input
+        args:
+          name: "failed_checks"
+      - tool: read_input
+        args:
+          name: "rulebook_path"
+      - tool: read_input
+        args:
+          name: "reverted_hypotheses"
+      - tool: read_input
+        args:
+          name: "kept_so_far"
+      - tool: read_input
+        args:
+          name: "usage_analysis"
+      - tool: write_output
+        args:
+          name: "category"
+          value: "rulebook"
+      - tool: write_output
+        args:
+          name: "change_summary"
+          value: "R1: add missing label to node target_node"
+      - tool: write_output
+        args:
+          name: "target_nodes"
+          value: "[\"target_node\"]"
+      - tool: write_output
+        args:
+          name: "rationale"
+          value: "Node target_node has no label, violating rulebook rule R1; adding one improves run-monitor readability at no cost."
+      - tool: write_output
+        args:
+          name: "edit"
+          value: "{\"node\": \"target_node\", \"field\": \"label\", \"value\": \"Target Node\"}"

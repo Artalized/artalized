@@ -1,0 +1,11 @@
+{
+  "name": "example-batch-translate",
+  "input": "text",
+  "output": {
+    "translation": {
+      "type": "string"
+    }
+  },
+  "description": "Batch-mode single-shot agent contract for the reference pack: one short input, one typed translation output, no tools.",
+  "tools": []
+}

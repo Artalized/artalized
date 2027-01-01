@@ -1,0 +1,20 @@
+name: example-select-identifiers
+description: >
+  Scripted scenario for the element-constrained list output. Calls write_output
+  with a conforming IDENTIFIERS list (every element a single whitespace-free
+  token), so the node passes the engine's on-exit element-level validation on
+  the first attempt and the reference pipeline runs green with no real LLM. A
+  prose value here -- e.g. a one-element list holding a sentence -- would fail
+  validation and consume the node's `retry_budget:` re-prompts instead.
+stdout_delay_ms: 50
+stdout:
+  - "Selecting identifiers..."
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: "IDENTIFIERS"
+          value:
+            - "REQ-ARCH-005"
+            - "REQ-ARCH-006"

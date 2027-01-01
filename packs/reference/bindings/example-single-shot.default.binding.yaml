@@ -1,0 +1,15 @@
+# Production wiring for the example `example-single-shot` pipeline.
+#
+# Under `ai_tool: claude` each single-shot node is one Messages API request
+# when the server environment holds a single-shot credential, and a Claude Code
+# session (with a fallback notice) otherwise. The contracts resolve to
+# `acme:<name>` workflows that the reference pack does not ship; the
+# demo drives the pipeline through the `mock` profile.
+
+binding:
+  pipeline: example-single-shot
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-single-shot-summary: acme:example-single-shot-summary
+    example-single-shot-judge: acme:example-single-shot-judge

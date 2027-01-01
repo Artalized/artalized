@@ -1,0 +1,53 @@
+# Example prefab — pipeline-level `context:` block in isolation.
+#
+# Demonstrates the declared invocation-context relevance mechanism
+# (REQ-UI-063): a pipeline names which fields of the shared InvocationContext
+# contract (`cwd`, `branch`, `worktree`, `repo_root` — defined in
+# `pipeline/artalized_pipeline/invocation_context.py`) it wants exposed in
+# the launch dialog. The launch dialog renders an input for a field only when
+# it is declared here; undeclared fields never appear. A node body references
+# a declared field the same way it references a declared `inputs:` value —
+# via `${pipeline.<field_name>}`.
+#
+# This is the smallest config that exercises the `context:` construct: one
+# declared field (`branch`), consumed by a single script node. Unlike
+# `example-inputs.yaml`, the value is NOT supplied as a caller-chosen literal
+# through `inputs:` — it is seeded from the run's persisted invocation
+# context, which is resolved identically whether the human typed it into the
+# launch dialog's "Branch" field or `ai` attached it from the terminal
+# caller's ambient git branch (both paths call the server's
+# `resolve_invocation_context`). Absent either source, the field defaults to
+# an empty string rather than blocking the trigger.
+
+pipeline:
+  id: example-context
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the pipeline-level context block.'
+  keywords:
+    - reference
+    - example
+    - context
+    - invocation context
+
+  context:
+    branch: relevant
+
+  nodes:
+    begin:
+      uuid: 5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b
+      type: start
+      run_lane: main
+
+    show:
+      uuid: 6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c
+      type: script
+      # The resolved declared context field arrives on stdin as a JSON map,
+      # the same mechanism example-inputs.yaml uses for `inputs:` values.
+      # Echo it back so a run shows the value the human supplied in the
+      # launch dialog, or `ai` attached from ambient facts, or "" absent
+      # either.
+      script: 'echo "[example-context] resolved context field: $(cat)"'
+      input:
+        upstream_output: "${nodes.begin.output}"
+        branch: "${pipeline.branch}"

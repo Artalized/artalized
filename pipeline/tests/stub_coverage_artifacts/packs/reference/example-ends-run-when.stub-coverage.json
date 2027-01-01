@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "wait=merged": {
+      "expected_terminals": [
+        "teardown"
+      ],
+      "forced_node": "wait",
+      "forced_value": "merged"
+    },
+    "wait=parked": {
+      "expected_terminals": [
+        "wait"
+      ],
+      "forced_node": "wait",
+      "forced_value": "parked"
+    }
+  },
+  "pipeline": "example-ends-run-when"
+}

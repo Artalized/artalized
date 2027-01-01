@@ -1,0 +1,82 @@
+# Demo pipeline — bounded retry via a node-level `retry:` block
+# (REQ-EXTENSION-026).
+#
+# End-to-end scenario for bounded retry: a node-level `retry:` block on
+# `validate` re-enters at `prepare` up to a fixed number of extra times while
+# `validate`'s own just-stored typed output stays truthy, then falls through
+# to `publish` once the bound is hit or the condition clears -- never
+# stalling or raising. An unconditional sibling branch off `main` (`audit`)
+# proves only the retried region (`prepare` -> `validate`) re-executes, not
+# the whole pipeline.
+#
+# Topology:
+#
+#   [main] ──► [prepare] ──► [validate] ──► [publish]
+#     │            ▲             │
+#     │            └─── retry ───┘  (up to 2 extra attempts)
+#     └──► [audit] (always runs exactly once)
+#
+# Behaviour (scripted, no LLM involved):
+#   1. [main]     — manual trigger entry point
+#   2. [audit]    — on the unconditional branch off [main]; always runs
+#                   exactly once, proving the retry region is scoped to
+#                   [prepare]/[validate] only
+#   3. [prepare]  — re-executed on every retry attempt
+#   4. [validate] — declares typed output `verdict`; carries
+#                   `retry: {max_attempts: 2, from: prepare, when:
+#                   nodes.validate.verdict == 'retry'}`. The scripted
+#                   counter answers "retry" on the first two attempts and
+#                   "ok" on the third, so [prepare]/[validate] each run
+#                   three times total before the bound and the condition
+#                   agree to stop
+#   5. [publish]  — runs exactly once, after the final attempt settles
+#
+# Each attempt is its own `node_runs` row (short_id suffixed with the
+# attempt), so the run monitor's history shows every attempt individually.
+
+pipeline:
+  id: bounded-retry
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: e1a4c8b2-6f3d-4a9e-8c1b-2d5f7a9c3e60
+      type: start
+      run_lane: main
+
+    audit:
+      uuid: 8b6d2f4a-1c9e-4d7b-9a3c-6f1e8b4d2a75
+      type: script
+      script: echo "[bounded-retry] audit — unconditional sibling branch, always runs once"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    prepare:
+      uuid: 3c9f1a7d-5b2e-4c8a-9d1f-7b3e5a9c1d48
+      type: script
+      script: echo "[bounded-retry] prepare — re-executed on every retry attempt"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    validate:
+      uuid: 6d2a8c4f-9e1b-4a6d-8c2f-4a9e6d1b8c53
+      type: script
+      script: demo/scripts/bounded_retry_validate.py
+      input:
+        upstream_output: "${nodes.prepare.output}"
+      outputs:
+        verdict: "stdout"
+      retry:
+        max_attempts: 2
+        from: prepare
+        when: nodes.validate.verdict == 'retry'
+
+    publish:
+      uuid: 1e5b9d3f-8a2c-4e6d-9b3f-8c1a5e9d3b67
+      type: script
+      script: echo "[bounded-retry] publish — runs once, after the final attempt"
+      input:
+        upstream_output: "${nodes.validate.verdict}"

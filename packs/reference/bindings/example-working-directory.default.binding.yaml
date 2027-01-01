@@ -1,0 +1,10 @@
+# Default binding for the reference `example-working-directory` pipeline.
+#
+# The inline-prompt agent node declares no contract; `ai_tool` selects the executable that
+# receives the resolved prompt string.
+
+binding:
+  pipeline: example-working-directory
+  profile: default
+  ai_tool: claude
+  resolve: {}

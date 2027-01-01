@@ -1,0 +1,38 @@
+# Production wiring for the demo `node-usage` pipeline (REQ-PIPELINE-076).
+#
+# Maps both agent contracts to bare (unqualified, user-owned-namespace) node
+# references and selects the `claude` tool. This is the profile the pipeline
+# actually defaults to (`binding_profile: default` in node-usage.yaml, unlike
+# most demo pipelines) precisely because a real `claude` invocation is what
+# reports genuine per-node token usage -- see the pipeline file's header
+# comment.
+#
+# Unlike every sibling `default.binding.yaml` in this directory (which maps
+# to a fictional `acme:<name>` pack reference that never resolves --
+# those pipelines default to `mock` for exactly that reason), this binding
+# has to actually validate and run, so it points at the empty stub bundles
+# shipped at `demo/nodes/narrate/` and `demo/nodes/analyse/` (copied to
+# `.artalized/nodes/<name>/` by `demo/setup.sh` and the pytest
+# `full_demo_workspace` fixture). An empty node directory satisfies the
+# engine's workflow-directory check (`_validate_node_agent_dir` /
+# `validate_workflow_directory`) -- the same pattern
+# `pipeline/tests/test_served_model_run_record.py` documents -- so `claude`
+# is invoked with no bundle-supplied system prompt beyond the pipeline
+# node's own `additional_context`.
+#
+# `streaming: true` is what lets this demo show AC-004's live half: only the
+# stream-json path carries per-message usage while a node is still running,
+# so without it the run monitor could never tick a node's figures up before
+# completion (bug-001 -- the binding silently lacked the flag and the demo
+# run showed nothing live). The non-streaming path records usage once at
+# completion instead, which is asserted by
+# `pipeline/tests/test_non_streaming_usage_capture.py` rather than here.
+
+binding:
+  pipeline: node-usage
+  profile: default
+  ai_tool: claude
+  streaming: true
+  resolve:
+    narrate: narrate
+    analyse: analyse

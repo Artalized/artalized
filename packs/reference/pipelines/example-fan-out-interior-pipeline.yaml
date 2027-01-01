@@ -1,0 +1,60 @@
+# Reference pack example -- fan-out interior `pipeline` node in isolation
+# (REQ-PIPELINE-062 AC-001).
+#
+# Demonstrates a `pipeline` node running once per fan-out branch, scoped by
+# that branch's `${item.value}`. Lifts the REQ-PIPELINE-031 v1 exclusion of
+# `pipeline` interior nodes: the call-site `inputs:` block resolves
+# `${item.*}` to the active branch's value before the sub-pipeline is
+# invoked, and the sub-pipeline's declared `outputs:` participate in the
+# fan-out's own `outputs:` aggregation exactly like a `script` interior
+# node's output would (see example-fan-out-aggregation.yaml for the
+# `script`-interior counterpart).
+#
+# This example targets the `scoped-review` pipeline shipped under
+# `demo/pipelines/scoped-review.yaml`. Register both pipelines together so
+# the engine can resolve the sub-pipeline reference at runtime.
+
+pipeline:
+  id: example-fan-out-interior-pipeline
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a pipeline node inside a fan-out.'
+  keywords:
+    - reference
+    - example
+    - fan-out
+    - nested pipeline
+
+  nodes:
+    begin:
+      uuid: 1b3e7a52-6c94-4d18-9f70-2a5c8e1b4d63
+      type: start
+      run_lane: main
+
+    regions:
+      uuid: 8f4c2a95-3d67-4e81-b09c-5a7f1e6b3d24
+      type: fan-out
+      items:
+        - alpha
+        - beta
+      outputs:
+        reports: "${nodes.review.report}[]"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    review:
+      uuid: 6a9d1c38-2f74-4b05-8e93-7c4a5f0b1d86
+      type: pipeline
+      pipeline: scoped-review
+      input:
+        upstream_output: "${nodes.regions.output}"
+      # The call-site binding: ${item.value} resolves to THIS branch's item
+      # before the sub-pipeline is invoked (AC-001).
+      inputs:
+        scope: "${item.value}"
+
+    sync:
+      uuid: 3e7b5f19-8a42-4c96-b108-6d2f9a3c7e51
+      type: merge
+      input:
+        upstream_output: "${nodes.review.output}"

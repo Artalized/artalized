@@ -1,0 +1,43 @@
+# Reference pack example — minimal static `fan-out` + `merge` in isolation.
+#
+# Demonstrates the static fan-out + merge primitives (REQ-PIPELINE-012). The
+# branch count and per-branch contexts are declared inline as the `items:`
+# list; the engine validates the count at startup against
+# `ARTALIZED_MAX_FAN_OUT_ARITY`.
+#
+# Reminder: the fan-out node runs no user code. It records one
+# node-executions row per item carrying the item value as the per-branch
+# scope, then activates the downstream merge.
+
+pipeline:
+  id: example-fan-out-static
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: static fan-out and merge.'
+  keywords:
+    - reference
+    - example
+    - fan-out
+    - static
+
+  nodes:
+    begin:
+      uuid: 43464cd7-3095-488e-a5d1-b7da7f4c8498
+      type: start
+      run_lane: main
+
+    regions:
+      uuid: cb30f272-2e94-4eaa-a4db-6a62ed9e8af7
+      type: fan-out
+      items:
+        - alpha
+        - beta
+      policy: fail_fast
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    sync:
+      uuid: 96b72b92-c43b-4248-9517-1ed625971eaa
+      type: merge
+      input:
+        upstream_output: "${nodes.regions.output}"

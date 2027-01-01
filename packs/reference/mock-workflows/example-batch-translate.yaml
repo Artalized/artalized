@@ -1,0 +1,14 @@
+name: example-batch-translate
+description: >
+  Scripted stand-in for the batch-mode translate node under the mock binding.
+  Calls write_output with the declared translation key, so the run needs no
+  network call, no credential and no batch wait.
+stdout:
+  - "Translating..."
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: "translation"
+          value: "Translated: ${input_preview}"

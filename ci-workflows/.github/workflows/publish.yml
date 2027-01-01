@@ -1,0 +1,158 @@
+name: Publish
+
+# Reusable publish preparation, reachable only from the default branch. It decides and builds;
+# the caller uploads, because PyPI matches a trusted publisher against the workflow that runs
+# the upload step and does not support a reusable workflow in that role:
+#
+#   plan     decides what this ref may do and refuses before anything is built: a push to the
+#            default branch plans a development publish, a vX.Y.Z tag plans a release publish
+#            only when the tagged commit is reachable from the default branch and X.Y.Z equals
+#            the version source; every other ref is refused.
+#   build    stamps X.Y.Z.devN (N = the workflow run number) for a development publish, builds
+#            one wheel and one sdist and checks them like the build workflow does, and uploads
+#            them as the `publish-dist` artifact.
+#
+# The caller downloads `publish-dist` and uploads it with trusted publishing (OIDC, no stored
+# token) in its own jobs: a development job when `mode` is `dev`, and a release job in a GitHub
+# environment with a required reviewer when `mode` is `release`. The caller registers the
+# trusted publisher against its own workflow file and that environment name on the target
+# index. A development publish only ever goes to testpypi.
+
+on:
+  workflow_call:
+    inputs:
+      project-path:
+        description: Directory of the uv project, relative to the repository root.
+        type: string
+        default: "."
+      index:
+        description: Target index, testpypi or pypi.
+        type: string
+        default: "testpypi"
+      default-branch:
+        description: Branch a release tag must be reachable from and a push to which publishes a development build.
+        type: string
+        default: "master"
+      expected-packages:
+        description: Comma-separated top-level packages the wheel must contain, and nothing else.
+        type: string
+        required: true
+      required-files:
+        description: Newline-separated wheel member paths (bundled package data) that must be present.
+        type: string
+        default: ""
+      entry-point-args:
+        description: Arguments each console entry point is run with; it must exit 0.
+        type: string
+        default: "--help"
+      python-version:
+        description: Python version the plan and the build run on.
+        type: string
+        default: "3.12"
+      uv-version:
+        description: Version of uv to install.
+        type: string
+        default: "0.12.1"
+    outputs:
+      mode:
+        description: What the ref may publish, dev or release.
+        value: ${{ jobs.plan.outputs.mode }}
+      version:
+        description: The version the distribution carries, X.Y.Z for a release.
+        value: ${{ jobs.plan.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan the publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-tooling
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ inputs.uv-version }}
+          python-version: ${{ inputs.python-version }}
+          enable-cache: false
+      - name: Refuse any ref that may not publish
+        id: plan
+        env:
+          PROJECT_PATH: ${{ inputs.project-path }}
+          DEFAULT_BRANCH: ${{ inputs.default-branch }}
+          INDEX: ${{ inputs.index }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: >
+          uv run --no-project python .ci-tooling/scripts/check_release.py
+          --ref "$REF" --sha "$SHA" --root .
+          --project-path "$PROJECT_PATH" --default-branch "$DEFAULT_BRANCH" --index "$INDEX"
+
+  build:
+    name: Build the distribution
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-tooling
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ inputs.uv-version }}
+          python-version: ${{ inputs.python-version }}
+          enable-cache: false
+      - name: Stamp the development version
+        if: needs.plan.outputs.mode == 'dev'
+        env:
+          PROJECT_PATH: ${{ inputs.project-path }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: uv run --no-project python .ci-tooling/scripts/stamp_dev_version.py --project-path "$PROJECT_PATH" --run-number "$RUN_NUMBER"
+      - name: Build the wheel and the sdist
+        env:
+          PROJECT_PATH: ${{ inputs.project-path }}
+        run: uv build --out-dir "$PROJECT_PATH/dist" "$PROJECT_PATH"
+      - name: Check the distribution
+        env:
+          PROJECT_PATH: ${{ inputs.project-path }}
+          EXPECTED_PACKAGES: ${{ inputs.expected-packages }}
+          REQUIRED_FILES: ${{ inputs.required-files }}
+          ENTRY_POINT_ARGS: ${{ inputs.entry-point-args }}
+        run: |
+          require_args=()
+          while IFS= read -r required_file; do
+            if [ -n "$required_file" ]; then
+              require_args+=(--require-file "$required_file")
+            fi
+          done <<< "$REQUIRED_FILES"
+          uv run --no-project python .ci-tooling/scripts/check_wheel.py \
+            --dist-dir "$PROJECT_PATH/dist" \
+            --expected-packages "$EXPECTED_PACKAGES" \
+            --entry-point-args="$ENTRY_POINT_ARGS" \
+            "${require_args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: publish-dist
+          path: ${{ inputs.project-path }}/dist/
+          if-no-files-found: error

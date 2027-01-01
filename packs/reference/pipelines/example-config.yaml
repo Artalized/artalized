@@ -1,0 +1,45 @@
+# Reference pack example — dedicated pipeline configuration file with
+# invocation-time overrides, in isolation.
+#
+# Demonstrates the `config` scope (REQ-PIPELINE-055): operator-tunable
+# settings declared in a sibling `example-config.config.json` file (not in
+# this YAML) with file-provided defaults. JSON, not YAML — a same-directory
+# `*.yaml`/`*.yml` sibling would be mistaken by pack-installation's pipeline
+# discovery for a second, standalone pipeline definition. A node body
+# references a declared setting via `${config.<setting_id>}`. Distinct from
+# `${pipeline.*}` (REQ-PIPELINE-028 `variables:` / REQ-PIPELINE-035
+# `inputs:`): `config` is operator configuration, not a pipeline structural
+# constant or a user-facing launcher parameter.
+#
+# This is the smallest config that exercises the construct: one setting
+# (`strategy`) with a string default, referenced by one node.
+
+pipeline:
+  id: example-config
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a pipeline configuration file with invocation-time overrides.'
+  keywords:
+    - reference
+    - example
+    - config
+    - settings
+
+  nodes:
+    begin:
+      uuid: 4e4c2f60-3b4d-4c80-9f32-9e2c3d4e5f60
+      type: start
+      run_lane: main
+
+    show:
+      uuid: 5f5d3071-4c5e-4d91-a043-af3d4e5f6071
+      type: script
+      # The resolved 'strategy' value arrives on stdin as a JSON map (the
+      # engine substitutes the ${config.*} reference in the `input:` block
+      # below, not inside this script body). Echo it back so a run shows the
+      # file default, or the trigger-time override when the caller supplied
+      # one.
+      script: 'echo "[example-config] resolved strategy: $(cat)"'
+      input:
+        upstream_output: "${nodes.begin.output}"
+        strategy: "${config.strategy}"

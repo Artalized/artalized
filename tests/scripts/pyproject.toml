@@ -1,0 +1,29 @@
+[project]
+name = "artalized-tests-scripts"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+# Every import across tests/scripts/*.py is stdlib, pytest, pyyaml (used by
+# test_ci_repository_hygiene_job.py to parse .github/workflows/ci.yml) or the engine package
+# `artalized-pipeline` (the sandbox, generated-pack and state helpers the guard scripts under
+# test import) -- this directory has no importable package of its own, only standalone test
+# modules, so it opts out of being built/installed as a package (no [build-system] needed).
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "coverage>=7.4",
+    "pyyaml>=6.0",
+    "artalized-pipeline",
+]
+
+# Resolves artalized-pipeline, and the artalized-packs it depends on, against this checkout's
+# sibling sources, the same way pipeline/pyproject.toml does; neither is on a package index.
+[tool.uv.sources]
+artalized-pipeline = { path = "../../pipeline", editable = true }
+artalized-packs = { path = "../../packs-dist", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["."]

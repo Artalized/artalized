@@ -1,0 +1,70 @@
+# Copyright 2026 Dennis Logghe
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Reference pack example -- one config-conditional region and one `${config.<id>}` substitution
+# site in an agent node's instruction text, in isolation (REQ-PIPELINE-143).
+#
+# The `prompt:` below carries a region (`<!-- if: ... -->` ... `<!-- fi -->`) written in the
+# upstream workflow build's own markup and grammar, so a generator carries upstream text over
+# unrewritten: the condition is a bare setting id compared with a quoted literal
+# (`report_style == "detailed"`), and the text names the setting with `${config.report_style}`
+# (upstream's bare `${report_style}` resolves too). When the node starts, the engine
+# resolves both from the run's resolved settings (REQ-PIPELINE-141): it keeps the region only
+# when the condition holds, substitutes the value, removes the markers, and records the kept and
+# dropped regions and the substituted value on the node run (`runs.get` returns them as
+# `prompt_resolution`). The same pipeline file therefore serves every configuration.
+#
+# `report_style` is the workspace-sourced setting of this pack (`config_sources` in the pack's
+# `manifest.json`), so writing `{"report": {"style": "detailed"}}` to
+# `.artalized/reference/config.json` flips the region on with no regeneration. `binding_profile:
+# mock` keeps the run on the scripted mock agent (no tokens); the record is what shows the text.
+#
+# Topology:
+#
+#   [start:begin] --> [write_report]
+#
+# Behaviour:
+#   1. [begin]        -- manual trigger entry point
+#   2. [write_report] -- agent whose instruction text carries the region and the site
+
+pipeline:
+  id: example-prompt-regions
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: config regions and a substitution site in an agent prompt.'
+  keywords:
+    - reference
+    - example
+    - prompt
+    - config
+    - agent
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 5b1e07c2-93a4-4d68-a1f5-2e8c4d7b9a30
+      type: start
+      run_lane: main
+
+    write_report:
+      uuid: 8d3f6a91-0c52-4e17-b6d8-7a4e1c2f5b09
+      type: agent
+      prompt: |
+        Write the report in the ${config.report_style} style.
+        <!-- if: report_style == "detailed" -->
+        Add a section per finding, with the evidence for each.
+        <!-- fi -->
+        Close with one sentence of summary.
+      input:
+        upstream_output: "${nodes.begin.output}"

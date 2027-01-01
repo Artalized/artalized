@@ -1,0 +1,438 @@
+name: run-auditor-verdict
+description: >
+  Deterministic scenario for the run auditor's mock profile (REQ-PIPELINE-152).
+  One audit item is one node judged across its chosen executions; the mock
+  answers with one verdict per scope. The mock can only branch on input content,
+  so findings are placed by markers anywhere in the item (the node identity, its
+  definition, sources or the executions' recorded evidence): an item carrying
+  `audit-demo-<scope>` (one of intent, correctness, efficiency, fit,
+  robustness) yields a `finding` for that scope and `pass` for the others. A
+  demo pipeline puts each marker on the node the finding is about -- the
+  robustness one on the node that failed and was recovered. There is one branch
+  per combination of markers, so any node can carry any of them. The mock cannot
+  read which scopes the item lists, so it answers all five; the server stores
+  only the scopes the item asked for. The scripted final message ends with the
+  fenced json block the node's `output_delivery: final_message` reads. item_id
+  is not echoed -- the mock cannot template an input value -- and the contract
+  makes it optional. This file enumerates the marker combinations; regenerate
+  them together rather than editing one branch.
+stdout_delay_ms: 50
+stdout:
+  - "Auditing the node..."
+branches:
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, correctness, efficiency, fit, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, correctness, efficiency, fit marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, correctness, efficiency, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, correctness, fit, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, efficiency, fit, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (correctness, efficiency, fit, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, correctness, efficiency marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, correctness, fit marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, correctness, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, efficiency, fit marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, efficiency, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, fit, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (correctness, efficiency, fit marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (correctness, efficiency, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (correctness, fit, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (efficiency, fit, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, correctness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, efficiency marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, fit marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (correctness, efficiency marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (correctness, fit marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (correctness, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (efficiency, fit marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (efficiency, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (fit, robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?=.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (intent marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "finding", "severity": "warn", "reason": "Mock: the recorded output does not serve the stated purpose of the node."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?=.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (correctness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "finding", "severity": "fail", "reason": "Mock: the recorded output does not follow from the inputs of the node."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?=.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (efficiency marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "finding", "severity": "warn", "reason": "Mock: token usage is well above the baseline of the definition.", "origin": "workspace_or_framework_context", "handbook_rule": "agent-session-context"},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?=.*audit-demo-fit\b)(?!.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (fit marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "finding", "severity": "info", "reason": "Mock: the recorded work was mechanical and needed no judgement.", "origin": "projection_or_topology", "handbook_rule": "node-type-selection", "proposal": "Replace this agent node with a script node; hand the change to the pipeline generator."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []
+  - regex: '(?s)^(?!.*audit-demo-intent\b)(?!.*audit-demo-correctness\b)(?!.*audit-demo-efficiency\b)(?!.*audit-demo-fit\b)(?=.*audit-demo-robustness\b)'
+    stdout:
+      - 'Auditing the node (robustness marked)...'
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "finding", "severity": "warn", "reason": "Mock: the execution did not succeed on its first attempt; it needed a retry or a watchdog recovery."}'
+      - ']}'
+      - '```'
+    steps: []
+  - default: true
+    stdout:
+      - "Auditing the node..."
+      - '```json'
+      - '{"verdicts": ['
+      - '{"scope": "intent", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "correctness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "efficiency", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "fit", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."},'
+      - '{"scope": "robustness", "verdict": "pass", "reason": "Mock: the recorded evidence satisfies the scope."}'
+      - ']}'
+      - '```'
+    steps: []

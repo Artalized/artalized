@@ -1,0 +1,55 @@
+# Reference pack example — typed node outputs in isolation (REQ-PIPELINE-032).
+#
+# Demonstrates the typed `outputs:` schema on a script node. The `produce`
+# node declares three typed output keys; its script writes a matching JSON
+# object to `$ARTALIZED_OUTPUT_FILE` (REQ-PIPELINE-034 AC-001/AC-004 — the
+# engine reads this file, not stdout, for a typed-output payload). The engine
+# validates the captured outputs on node exit (presence, type, enum
+# membership) and writes each validated value to the run-scoped variable store
+# under `nodes.produce.output.<key>`. The downstream `consume` node references
+# one of those keys via `${nodes.produce.summary}`.
+#
+# The typed `outputs:` block (a map of `key: {type, values?, required?}`) is
+# distinguished from the REQ-PIPELINE-020 routing block (a mapping with a
+# top-level `mode:` key) by the absence of `mode:`.
+
+pipeline:
+  id: example-typed-outputs
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: typed node outputs.'
+  keywords:
+    - reference
+    - example
+    - typed outputs
+    - outputs
+
+  nodes:
+    begin:
+      uuid: 2b6f1d2a-9c4e-4f7a-8d31-1e5a7c0b9f10
+      type: start
+      run_lane: main
+
+    produce:
+      uuid: 7d9a4c11-3e62-4a18-bf25-0c84d6e2a3b7
+      type: script
+      script: |
+        printf '{"summary": "analysis complete", "score": 9, "decision": "approve"}' > "$ARTALIZED_OUTPUT_FILE"
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        summary:
+          type: string
+        score:
+          type: number
+          required: false
+        decision:
+          type: enum
+          values: ["approve", "reject"]
+
+    consume:
+      uuid: 0f3c8b27-5a14-49d6-9e83-b62147f5c0aa
+      type: script
+      script: echo "[example-typed-outputs] downstream consumed the validated summary"
+      input:
+        summary: "${nodes.produce.summary}"

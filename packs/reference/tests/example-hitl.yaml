@@ -1,0 +1,36 @@
+# E2E scenario for the reference HITL construct (example-hitl).
+#
+# Defining construct: the interactive (human-in-the-loop) script node. The script
+# writes a choice prompt to ARTALIZED_DIALOG_DIR and waits for a response; the
+# engine surfaces the pause as hitl_needed. The scenario sends a choice and
+# accepts it, then asserts the node resumes to completed — proving the node
+# "reaches hitl_needed and accepts a response" (AC-002).
+name: Reference — HITL interactive node
+description: >
+  Triggers example-hitl, waits for the review node to reach hitl_needed, sends a
+  "yes" response and accepts it, then asserts the node completes and the run
+  completes.
+pipeline: reference:pipelines/example-hitl.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: review
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_send:
+      node: review
+      message: "yes"
+
+  - hitl_accept:
+      node: review
+
+  - wait_state:
+      node: review
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

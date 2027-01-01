@@ -1,0 +1,44 @@
+# Demo sub-pipeline -- one review scoped to a single value (REQ-PIPELINE-062).
+#
+# Invoked once per branch by an interior `pipeline` node inside a fan-out
+# region (`scoped-review-fanout.yaml`, and the reference pack's
+# `example-fan-out-interior-pipeline.yaml`). The call site binds the active
+# branch's `${item.value}` to this pipeline's `scope` input, so each
+# invocation reviews exactly one scope with no visibility into any other
+# branch's value or the parent's own scope.
+#
+# I/O boundary (REQ-PIPELINE-030):
+#   `scope` declares a default so the call site's binding is optional (a
+#   fan-out call site always supplies it via `${item.value}`; a standalone
+#   trigger of this pipeline falls back to the default instead of failing).
+#   The one declared output, `report`, is the only value the parent may read
+#   back -- as `${nodes.<invocation_id>.report}`.
+
+pipeline:
+  id: scoped-review
+  pack: artalized/demo
+  # Subpipeline-only: hidden from launcher forms (REQ-PIPELINE-016 AC-somewhere;
+  # see sub-validate.yaml for the same convention).
+  user_invocable: false
+
+  inputs:
+    scope:
+      type: text
+      label: "Review scope"
+      source: external
+      default: "unscoped"
+
+  outputs:
+    report:
+      type: string
+      value: "${nodes.assess.output}"
+
+  nodes:
+    assess:
+      outputs:
+        output: "stdout"
+      uuid: 6f1a8c3d-2b47-4e91-9c05-7d3e8a1f4b62
+      type: script
+      script: demo/scripts/review_scope.py
+      input:
+        upstream_output: "${pipeline.scope}"

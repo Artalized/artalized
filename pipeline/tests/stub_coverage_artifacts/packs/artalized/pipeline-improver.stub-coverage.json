@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "decide=retry-exhausted": {
+      "expected_terminals": [
+        "apply"
+      ],
+      "forced_node": "decide",
+      "forced_value": "retry-exhausted"
+    },
+    "decide=retry-taken": {
+      "expected_terminals": [
+        "apply"
+      ],
+      "forced_node": "decide",
+      "forced_value": "retry-taken"
+    }
+  },
+  "pipeline": "pipeline-improver"
+}

@@ -1,0 +1,23 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "validate=retry-exhausted": {
+      "expected_terminals": [
+        "audit",
+        "publish"
+      ],
+      "forced_node": "validate",
+      "forced_value": "retry-exhausted"
+    },
+    "validate=retry-taken": {
+      "expected_terminals": [
+        "audit",
+        "publish"
+      ],
+      "forced_node": "validate",
+      "forced_value": "retry-taken"
+    }
+  },
+  "pipeline": "bounded-retry"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "example-interactive-agent-streaming",
+  "input": "text",
+  "output": {
+    "processed_output": {
+      "type": "string"
+    }
+  },
+  "description": "Interactive AND streaming agent contract for the reference pack — combines the human_input dialogue (REQ-PIPELINE-048) with the per-binding streaming runtime mode (REQ-PIPELINE-058), demonstrating REQ-PIPELINE-059: reasoning/tool-call output streamed live between human_input turns.",
+  "tools": [
+    "human_input",
+    "write_output"
+  ]
+}

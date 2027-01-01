@@ -1,0 +1,13 @@
+{
+  "name": "summarise",
+  "input": "text",
+  "output": {
+    "summary": {
+      "type": "string"
+    }
+  },
+  "description": "Summarises its input in one sentence and persists the summary via write_output. Under the demo's mock:flaky-summary scenario, the first invocation writes no output at all, so schema validation fails and the engine's AC-008 bounded retry re-invokes it; the retry writes the required key and succeeds.",
+  "tools": [
+    "write_output"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "halting-node-ends-the-run-incomplete": {
+      "mode": "snapshot-only",
+      "description": "The stop node ends the run halted: the run settles incomplete and the node after it never runs.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {
+              "message": "seed",
+              "files": {
+                "README.md": "reference exercise\n"
+              }
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "type": "run_status",
+          "equals": "incomplete"
+        }
+      ]
+    }
+  }
+}

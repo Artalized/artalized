@@ -1,0 +1,75 @@
+# Reference pack example -- a node that ends the run with a status and a message
+# (REQ-PIPELINE-126).
+#
+# `ends_run: {status, message}` on a node ends the run as soon as the node completes.
+# `status` is `completed`, `halted` or `failed`; `message` may carry `${...}`
+# expressions, resolved when the node completes. The run record carries both
+# (`end_status`, `end_message`), and the artalized CLI and the UI show the message.
+# A `halted` run settles as the terminal `incomplete` status (a deliberate stop that
+# delivers nothing); `failed` fails the run with the message. No node not yet reached
+# runs, so later nodes need no guard.
+#
+# Topology:
+#
+#   [start:begin] --> [check] --> [stop] --> [never]
+#
+# Behaviour (deterministic, no model call):
+#   1. [check] -- reports `reason=nothing to deliver`.
+#   2. [stop]  -- ends the run `halted` with "stopped: nothing to deliver".
+#   3. [never] -- does not run.
+#
+# Change `status` to `completed` or `failed` to see the other two endings.
+#
+# Nodes used:
+#   start, script (with `ends_run:`), script
+
+pipeline:
+  id: example-ends-run
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a node that ends the run with a status and message.'
+  keywords:
+    - reference
+    - example
+    - ends run
+    - status
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 38cdab07-96d2-407e-899d-df622836ed0f
+      type: start
+      run_lane: main
+
+    check:
+      uuid: 97dd4d1d-36cf-4e25-833b-a821447d605b
+      type: script
+      label: Check
+      command: "printf 'reason=nothing to deliver\n'"
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        reason:
+          type: string
+
+    stop:
+      uuid: 3787492a-4b59-46e3-9032-ae9d889c0935
+      type: script
+      label: Stop the run
+      script: echo "[example-ends-run] stop"
+      input:
+        reason: "${nodes.check.reason}"
+      outputs:
+        done: stdout
+      ends_run:
+        status: halted
+        message: "stopped: ${nodes.check.reason}"
+
+    never:
+      uuid: 9eed2452-1298-4b61-92fa-5c441b3ddb14
+      type: script
+      label: Never runs
+      result: true
+      script: echo "[example-ends-run] never -- the run ended at stop"
+      input:
+        done: "${nodes.stop.done}"

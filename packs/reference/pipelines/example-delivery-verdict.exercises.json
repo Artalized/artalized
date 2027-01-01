@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "failing-verdict-ends-incomplete": {
+      "mode": "snapshot-only",
+      "description": "The deciding gate reports a failing verdict: the node after it still runs, and the run ends incomplete rather than completed.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {"commits": [{"message": "seed", "files": {"README.md": "reference exercise\n"}}]}
+      },
+      "checks": [
+        {"type": "run_status", "equals": "incomplete"},
+        {"type": "node_output_contains", "node": "report", "text": "still runs after a failing verdict"}
+      ]
+    }
+  }
+}

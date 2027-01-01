@@ -1,0 +1,49 @@
+# Reference pack example -- a pack-qualified, cross-pack `pipeline` (nested) node
+# in isolation.
+#
+# `example-pipeline-nested` targets a WORKSPACE-level pipeline by bare name.
+# This one targets a pipeline shipped by a DIFFERENT pack, addressed the same
+# `<pack>:<id>` way a `script:` or `contract:` names a pack artifact:
+#
+#   pipeline: noop:test
+#
+# A bare reference searches the workspace's own `.artalized/pipelines/` and
+# `.artalized/extended/pipelines/` first, then every installed pack's own
+# `pipelines/`. That order is deterministic but it is search order, not intent:
+# when two packs ship a pipeline under one file stem, a bare name reaches
+# whichever pack comes first. The pack-qualified form removes the question --
+# it resolves under the named pack's `pipelines/` only and never falls back.
+#
+# Mind that a reference names a YAML **file stem**, not a pipeline's declared
+# `id:`. The target here is `packs/noop/pipelines/test.yaml`, which declares
+# `id: noop-test`, so the reference is `noop:test`. `noop:noop-test` resolves
+# to nothing.
+#
+# `demo/setup.sh` installs `reference` and `noop` together, so this example
+# needs no pack the demo workspace does not already have. The target declares
+# no parameters, so the call site binds none -- a call site that supplies a
+# parameter the target does not declare is refused at registration.
+
+pipeline:
+  id: example-pipeline-nested-cross-pack
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a nested pipeline node that crosses packs.'
+  keywords:
+    - reference
+    - example
+    - nested pipeline
+    - cross-pack
+
+  nodes:
+    begin:
+      uuid: 40065c12-18f2-4b1c-9030-2e1d6026b6ec
+      type: start
+      run_lane: main
+
+    sub:
+      uuid: fe3556d2-23ff-4e58-8ab9-49db8cf33c12
+      type: pipeline
+      pipeline: noop:test
+      input:
+        upstream_output: "${nodes.begin.output}"

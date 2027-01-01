@@ -1,0 +1,24 @@
+name: Agent Watchdog — a proven repair is integrated
+description: >
+  Triggers agent-watchdog-integration, whose deploy node runs a broken installed script. The bound
+  repair pipeline publishes a patched copy and a finding, so the repair is proven and the run
+  completes. Whether the integration run then starts depends on the operator setting
+  watchdog_integration, which this exercise leaves at its default (off); the recovered node run
+  reports that in its integration object.
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: deploy
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: announce
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed
+      timeout_s: 30

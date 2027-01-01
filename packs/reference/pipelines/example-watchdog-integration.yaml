@@ -1,0 +1,68 @@
+# Reference pack example -- the `integration:` field of the pipeline-level `watchdog:` block
+# (REQ-PIPELINE-123).
+#
+# `watchdog: {pipeline: <pack>:<id>, integration: <pack>:<id>}` names the pipeline that consumes the
+# repair finding a PROVEN repair leaves behind. A repair is proven when the bound repair pipeline's
+# patched copy makes the failed node pass on its original inputs AND the repair pipeline wrote a
+# finding. The engine then records `repair_finding` on the recovered node run; once the run has
+# ended, the server starts the integration pipeline as a run of its own, passing it only
+# `finding_path`. The engine never starts it, and the recovering run neither waits for it nor
+# depends on its outcome.
+#
+# Two switches decide whether it starts: this block field (the pipeline author names the
+# integration pipeline) and the operator setting `watchdog_integration` in
+# `.artalized/server.json` (off by default). With the setting off, the recovered node run says the
+# integration was not started and why. Trusted development only: the production integration
+# merges a patch into real remotes, so it needs branch protection that admits its identity.
+#
+# Here `deploy` runs the installed script `flaky-deploy.sh`, which always exits non-zero. The
+# bound repair pipeline `example-watchdog-finding-patch` publishes a patched copy and a minimal
+# repair finding, the engine re-runs `deploy` from the copy, and `announce` runs afterward. The
+# integration pipeline `example-watchdog-integrate` stands in for the production
+# `acme-ops:patch-integration`. Contrast `example-watchdog-repair.yaml`, whose repair
+# pipeline writes no finding and therefore never triggers an integration.
+#
+# Topology:
+#
+#   [main] --> [deploy] --> [announce]
+#                 (fails, repaired and proven; after the run ends the server starts
+#                  example-watchdog-integrate with the finding)
+
+pipeline:
+  id: example-watchdog-integration
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the watchdog integration field.'
+  keywords:
+    - reference
+    - example
+    - watchdog
+    - integration
+  binding_profile: mock
+
+  watchdog:
+    pipeline: reference:example-watchdog-finding-patch
+    integration: reference:example-watchdog-integrate
+    max_attempts: 1
+
+  nodes:
+    main:
+      uuid: 4045aa28-0ea9-4e7e-a665-c9e40a108933
+      type: start
+      run_lane: main
+
+    deploy:
+      uuid: 694a2520-691b-4ca0-9cc3-e95f5dc7eacb
+      type: script
+      script: reference:scripts/flaky-deploy.sh
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    announce:
+      uuid: ece79a4d-2bdc-4a76-a114-856b3aae54b5
+      type: script
+      script: echo "announce reached because the repaired deploy succeeded"
+      input:
+        upstream_output: "${nodes.deploy.output}"

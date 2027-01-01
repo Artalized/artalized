@@ -1,0 +1,69 @@
+# Demo pipeline — patch review gate (REQ-PIPELINE-051).
+#
+# Demonstrates the explicit node interaction model end to end:
+#
+#   begin --> draft_patch --> gate (review) --> publish
+#
+# `draft_patch` declares an output contract (`produces:`) carrying both an
+# in-band summary AND a declared out-of-band side-effect path (AC-001).
+# `gate` is a `type: review` node: it pauses for a human approve/reject
+# decision on `draft_patch`'s output, recorded as a `hitl_items` row exactly
+# like any other HITL pause (AC-003). Approving routes `draft_patch`'s output
+# downstream to `publish`; rejecting re-runs `draft_patch` with the human's
+# feedback injected via `ARTALIZED_ADDITIONAL_CONTEXT` and re-opens a fresh
+# review turn on the revised patch (AC-004).
+#
+# Drive the decision headlessly with demo/scripts/review_client.py — run it
+# once with --decision rejected --feedback "<text>" to see the loop-back, then
+# again with --decision approved to see the run complete and reach `publish`
+# (AC-005: no UI session required). The Flutter client renders the same pause
+# as a distinct approve/reject panel, structurally separate from an
+# interactive agent's `human_input` reply control (AC-006).
+#
+# This pipeline is part of the demo project (artalized/demo). It is copied
+# into the demo workspace by demo/setup.sh and registered by demo/register.sh.
+
+pipeline:
+  id: review-gate
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    begin:
+      uuid: ca629743-c211-4fcb-870e-2b0e34790948
+      type: start
+      run_lane: main
+
+    draft_patch:
+      outputs:
+        output: "stdout"
+      uuid: 4017c4e2-e5e0-48fa-b3a2-63b359007b1a
+      type: script
+      label: "Draft a patch"
+      script: |
+        if [ -n "$ARTALIZED_ADDITIONAL_CONTEXT" ]; then
+          printf "patch v2 -- addressed feedback: %s" "$ARTALIZED_ADDITIONAL_CONTEXT"
+        else
+          printf "patch v1 -- adds input validation to the login form"
+        fi
+      input:
+        upstream_output: "${nodes.begin.output}"
+      produces:
+        in_band: true
+        out_of_band:
+          - "src/auth/login_form.py"
+
+    gate:
+      uuid: fd73fe3c-9d36-4305-98bf-1161b0327fc6
+      type: review
+      label: "Review the patch"
+      input:
+        subject: "${nodes.draft_patch.output}"
+
+    publish:
+      uuid: 73b1ea89-6887-45bb-ad89-481a52aa7f7c
+      type: script
+      label: "Publish the approved patch"
+      script: 'echo "published: $(cat)"'
+      input:
+        upstream_output: "${nodes.gate.output}"

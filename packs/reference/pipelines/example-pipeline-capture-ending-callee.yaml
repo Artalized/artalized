@@ -1,0 +1,76 @@
+# Reference pack example -- the callee of the capture-ending references
+# (REQ-PIPELINE-135).
+#
+# A pipeline that ends its own run `halted` through `ends_run:`. Called by a `pipeline`
+# node it is the callee of `example-pipeline-capture-ending` (the caller captures the
+# ending and continues) and of `example-pipeline-capture-ending-uncaptured` (the caller
+# declares no capture, so the callee's ending ends the caller's run too).
+#
+# It declares two outputs: `reason`, produced by `check` before the ending, and
+# `verdict`, bound to a node `stop` ends the run before, so a caller that captures the
+# ending reads `verdict` as empty.
+#
+# Topology:
+#
+#   [start:begin] --> [check] --> [stop] --> [never]
+#
+# Not meant to be launched by hand (`user_invocable: false`).
+#
+# Nodes used:
+#   start, script, script (with `ends_run:`)
+
+pipeline:
+  id: example-pipeline-capture-ending-callee
+  pack: artalized/reference
+  user_invocable: false
+  description: 'Reference example: a callee that ends its run halted.'
+  keywords:
+    - reference
+    - example
+    - ends run
+    - callee
+  binding_profile: mock
+
+  outputs:
+    reason: "${nodes.check.reason}"
+    verdict: "${nodes.never.done}"
+
+  nodes:
+    begin:
+      uuid: ed91fc9b-ff22-483b-b0c6-0fae40e951a1
+      type: start
+      run_lane: main
+
+    check:
+      uuid: 67d557c6-8dad-4881-99c9-4a2d68728c76
+      type: script
+      label: Check
+      command: "printf 'reason=nothing to deliver\n'"
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        reason:
+          type: string
+
+    stop:
+      uuid: ff4ff09d-b7fe-4ec2-b5d2-343b3a01650a
+      type: script
+      label: End the callee's run
+      script: echo "[example-pipeline-capture-ending-callee] stop"
+      input:
+        reason: "${nodes.check.reason}"
+      outputs:
+        done: stdout
+      ends_run:
+        status: halted
+        message: "callee halted: ${nodes.check.reason}"
+
+    never:
+      uuid: 86218dce-f210-4862-99cf-b954d4f0be05
+      type: script
+      label: Never runs
+      script: echo "[example-pipeline-capture-ending-callee] never -- the run ended at stop"
+      input:
+        done: "${nodes.stop.done}"
+      outputs:
+        done: stdout

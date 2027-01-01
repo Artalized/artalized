@@ -1,0 +1,94 @@
+name: audit-patch-author
+description: >
+  Deterministic scenario for the audit-patch author's mock profile
+  (REQ-PIPELINE-109). The mock can only branch on input content and cannot build a
+  file from the one it receives, so each branch returns a whole file fixed here. An
+  item carrying `audit-demo-correctness` is the demo's script audit_patch_total.py,
+  which leaves out the last amount: the patch adds all amounts and drops the
+  marker. An item carrying `audit-demo-efficiency` is the demo's agent node: the
+  patch shortens its context.md. Any other item gets no patch. The expected total
+  is the one of the demo's input, "12,30,8"; the entries beyond the item's own
+  executions are ignored, because the mock cannot count them. Keep the demo's
+  script, input and brief in step with this file.
+stdout_delay_ms: 50
+stdout:
+  - "Reading the finding..."
+branches:
+  - contains: audit-demo-correctness
+    stdout:
+      - 'Writing the patch...'
+      - '```json'
+      - '{'
+      - '  "edits": {'
+      - '    "audit_patch_total.py": "#!/usr/bin/env python3\n# Copyright 2026 Dennis Logghe\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#     http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n\n\"\"\"Print the total of the comma-separated amounts the node receives.\"\"\"\n\nimport json\nimport os\n\nwith open(os.environ[\"ARTALIZED_INPUT_FILE\"], encoding=\"utf-8\") as handle:\n    inputs = json.load(handle)\n\namounts = [int(amount) for amount in inputs[\"amounts\"].split(\",\")]\nprint(sum(amounts))\n"'
+      - '  },'
+      - '  "expected_results": ['
+      - '    {'
+      - '      "execution": 1,'
+      - '      "stdout": "50"'
+      - '    },'
+      - '    {'
+      - '      "execution": 2,'
+      - '      "stdout": "50"'
+      - '    },'
+      - '    {'
+      - '      "execution": 3,'
+      - '      "stdout": "50"'
+      - '    },'
+      - '    {'
+      - '      "execution": 4,'
+      - '      "stdout": "50"'
+      - '    },'
+      - '    {'
+      - '      "execution": 5,'
+      - '      "stdout": "50"'
+      - '    },'
+      - '    {'
+      - '      "execution": 6,'
+      - '      "stdout": "50"'
+      - '    },'
+      - '    {'
+      - '      "execution": 7,'
+      - '      "stdout": "50"'
+      - '    },'
+      - '    {'
+      - '      "execution": 8,'
+      - '      "stdout": "50"'
+      - '    },'
+      - '    {'
+      - '      "execution": 9,'
+      - '      "stdout": "50"'
+      - '    },'
+      - '    {'
+      - '      "execution": 10,'
+      - '      "stdout": "50"'
+      - '    }'
+      - '  ],'
+      - '  "reason": "Mock: the script left the last amount out of the total; it now adds every amount."'
+      - '}'
+      - '```'
+    steps: []
+  - contains: audit-demo-efficiency
+    stdout:
+      - 'Writing the patch...'
+      - '```json'
+      - '{'
+      - '  "edits": {'
+      - '    "context.md": "# Audit Patch Summary -- Agent Context\n\nSummarize the text in your input `text` in one sentence. Read nothing else.\n\nEnd with that sentence and nothing else.\n"'
+      - '  },'
+      - '  "expected_results": [],'
+      - '  "reason": "Mock: the brief asked for more reading than the summary needs; it is shorter now."'
+      - '}'
+      - '```'
+    steps: []
+  - default: true
+    stdout:
+      - 'Writing the patch...'
+      - '```json'
+      - '{'
+      - '  "edits": {},'
+      - '  "expected_results": [],'
+      - '  "reason": "Mock: the item carries no marker this scenario has a patch for."'
+      - '}'
+      - '```'
+    steps: []

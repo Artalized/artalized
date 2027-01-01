@@ -1,0 +1,79 @@
+# Reference pack example -- the node-level `delivery_verdict:` declaration in
+# isolation (REQ-PIPELINE-112).
+#
+# Demonstrates how a pipeline says which node's verdict decides whether the run
+# delivered. The engine otherwise knows only `completed` (every node ran without
+# an error) and `failed` (a node errored), so a node that runs cleanly but
+# reports that the work did not meet its bar would be indistinguishable from
+# success. `delivery_verdict:` names two of the declaring node's own declared
+# outputs: `output`, an enum of `pass` / `fail`, and `reason`, a string saying why.
+#
+# Topology:
+#
+#   [start:begin] --> [gate] --> [report]
+#
+# Behaviour (deterministic, no model call):
+#   1. [begin]  -- manual trigger entry point
+#   2. [gate]   -- declares `delivery_verdict: {output: verdict, reason: reason}`.
+#                  Its command reports `verdict=fail` with a reason, the way
+#                  a delivery pipeline's final gate does when its postcondition
+#                  check finds open feedback.
+#   3. [report] -- still runs: a failing verdict does not stop the run, so the
+#                  nodes after the deciding node (reminders, review) execute as
+#                  they always did. Marked `result: true` so the run result is
+#                  its output.
+#
+# The run therefore ends in the terminal `incomplete` status, distinct from
+# `completed` (the verdict passed) and from `failed` (a node errored). The run's
+# failure reason reads "gate: open-feedback: 2 open findings remain", naming the
+# deciding node and its reason. Change the command to print `verdict=pass` and
+# the same run ends `completed`.
+#
+# Nodes used:
+#   start  -- manual trigger entry point
+#   script -- [gate] carries `delivery_verdict:`; [report] is the marked result
+
+pipeline:
+  id: example-delivery-verdict
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the delivery_verdict node declaration.'
+  keywords:
+    - reference
+    - example
+    - delivery verdict
+    - verdict
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 6b1f4c2e-8d3a-4e5b-9a7c-1d2e3f4a5b61
+      type: start
+      run_lane: main
+
+    gate:
+      uuid: 0c9d8e7f-6a5b-4c3d-8e2f-1a0b9c8d7e62
+      type: script
+      label: Definition-of-done gate
+      command: "printf 'verdict=fail\\nreason=open-feedback: 2 open findings remain\\n'"
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        verdict:
+          type: enum
+          values: [pass, fail]
+        reason:
+          type: string
+          required: false
+      delivery_verdict:
+        output: verdict
+        reason: reason
+
+    report:
+      uuid: 4e3d2c1b-0a9f-4b8e-9d7c-6a5b4c3d2e63
+      type: script
+      label: Report
+      result: true
+      script: echo "[example-delivery-verdict] report -- still runs after a failing verdict"
+      input:
+        upstream_output: "${nodes.gate.verdict}"

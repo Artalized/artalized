@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "precheck=blocked": {
+      "expected_terminals": [
+        "announce"
+      ],
+      "forced_node": "precheck",
+      "forced_value": "blocked"
+    },
+    "precheck=ready": {
+      "expected_terminals": [
+        "publish"
+      ],
+      "forced_node": "precheck",
+      "forced_value": "ready"
+    }
+  },
+  "pipeline": "failure-reasons"
+}

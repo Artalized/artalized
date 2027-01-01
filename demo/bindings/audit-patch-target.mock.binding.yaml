@@ -1,0 +1,12 @@
+# Mock wiring for the demo `audit-patch-target` pipeline (REQ-PIPELINE-109).
+#
+# Its one agent node takes its brief from a `prompt_file:`, so there is no contract to resolve.
+# The profile selects the `artalized-mock-agent` executable, which runs the pipeline, its replays,
+# the auditor and the patch author without a real LLM. The mock reports no token usage, and that is
+# why the efficiency patch of this demo ends unproven.
+
+binding:
+  pipeline: audit-patch-target
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

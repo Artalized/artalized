@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "parked-outcome-ends-the-run-completed-without-a-failure": {
+      "mode": "snapshot-only",
+      "description": "The wait node exits on its parked channel: the conditional ending ends the run completed and the teardown node never runs.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {
+              "message": "seed",
+              "files": {
+                "README.md": "reference exercise\n"
+              }
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "type": "run_status",
+          "equals": "completed"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+# Fixture pipeline of a generated pack (REQ-PIPELINE-109, AC-4): one script node whose total is
+# wrong until its audit patch is merged into the generator's source and the pack is regenerated.
+pipeline:
+  id: audit-patch-target
+  user_invocable: true
+  description: "Total a list of amounts."
+  binding_profile: mock
+  watchdog:
+    pipeline: reference:example-watchdog-finding-patch
+    integration: acme-ops:patch-integration
+
+  nodes:
+    begin:
+      uuid: 5b0f5a52-3f0e-4c0b-9a0e-0d6f6f1f2a11
+      type: start
+      run_lane: main
+
+    total:
+      uuid: 6c1a6b63-4a1f-4d1c-8b1f-1e7a7a2a3b22
+      type: script
+      script: acme:scripts/audit_patch_total.py
+      side_effects: none
+      input:
+        upstream_output: "${nodes.begin.output}"
+        amounts: "@AMOUNTS@"

@@ -1,0 +1,14 @@
+# Mock wiring for the demo `deep-audit-target` pipeline (REQ-PIPELINE-152).
+#
+# Maps the one agent contract to its scripted mock workflow under
+# `mock-workflows/` and selects the `artalized-mock-agent` executable, so the
+# target run -- and the run-auditor pipeline that audits it under the same
+# profile -- needs no real LLM. The same executable runs the Agent Watchdog's
+# recovery skill, `mock:agent-watchdog-recovery`.
+
+binding:
+  pipeline: deep-audit-target
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    deep-audit-summary: mock:deep-audit-summary

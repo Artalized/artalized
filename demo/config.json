@@ -1,0 +1,15 @@
+{
+  "models": {
+    "haiku": "claude-haiku-5-5",
+    "sonnet": "claude-sonnet-5-5",
+    "opus": "claude-opus-5-5"
+  },
+  "aliases": {
+    "dev": "example-script",
+    "hitl": "hitl-dialogue",
+    "c": "git-ops:commit"
+  },
+  "enable_optional_stage": false,
+  "min_score": 3,
+  "environment": "dev"
+}

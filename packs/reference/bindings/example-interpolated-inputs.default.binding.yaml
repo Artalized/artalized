@@ -1,0 +1,12 @@
+# Default binding for the reference `example-interpolated-inputs` pipeline.
+#
+# Both nodes are inline-prompt agents; neither declares a contract, so no
+# `resolve:` entries are needed. The `ai_tool` field selects the executable
+# that receives the resolved prompt string (io manifest + interpolated value,
+# for the interpolating node) as its -p argument.
+
+binding:
+  pipeline: example-interpolated-inputs
+  profile: default
+  ai_tool: claude
+  resolve: {}

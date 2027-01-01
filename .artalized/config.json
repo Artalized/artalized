@@ -1,0 +1,8 @@
+{
+  "aliases": {
+    "pipeline-generator": "artalized:artalized-pipeline-generator",
+    "commit": "git-ops:commit",
+    "rebase": "git-ops:rebase",
+    "optimize": "git-ops:optimize"
+  }
+}

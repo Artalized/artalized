@@ -1,0 +1,10 @@
+# Mock binding for the reference `example-single-shot-caching` pipeline.
+#
+# Both nodes are inline-prompt agents with no contract, so no `resolve:`
+# entries are needed.
+
+binding:
+  pipeline: example-single-shot-caching
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

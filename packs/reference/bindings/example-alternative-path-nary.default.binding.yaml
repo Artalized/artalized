@@ -1,0 +1,15 @@
+# Production wiring for the example `example-alternative-path-nary` pipeline.
+#
+# Maps the agent_router node's `example-alternative-path-nary-mode` contract to a
+# real workflow implementation under `acme:<name>`. The real workflow
+# file is not shipped by the reference pack; this binding exists so a target
+# deployment with the `acme` pack installed can drive the pipeline
+# through `claude` end-to-end. The demo drives it via the `mock` profile
+# (and the pipeline itself pins `binding_profile: mock`).
+
+binding:
+  pipeline: example-alternative-path-nary
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-alternative-path-nary-mode: acme:example-alternative-path-nary-mode

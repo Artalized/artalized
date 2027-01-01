@@ -1,0 +1,7 @@
+{
+  "fixture": {
+    "source": "script node, exit 2"
+  },
+  "failure_reason": "deploy target unreachable: connection refused on port 8443",
+  "expected_class": "code_or_definition"
+}

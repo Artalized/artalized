@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "verify=needs_work": {
+      "expected_terminals": [
+        "on_needs_work"
+      ],
+      "forced_node": "verify",
+      "forced_value": "needs_work"
+    },
+    "verify=passed": {
+      "expected_terminals": [
+        "on_passed"
+      ],
+      "forced_node": "verify",
+      "forced_value": "passed"
+    }
+  },
+  "pipeline": "example-script-routing-typed"
+}

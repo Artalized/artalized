@@ -1,0 +1,87 @@
+name: Release
+
+# Pushing a `vX.Y.Z` tag produces the platform release (REQ-PLATFORM-056); pushing a `vX.Y.ZrcN`
+# tag produces a release candidate that is published to TestPyPI only (REQ-PLATFORM-079). The
+# Flutter client is not built here: it lives in its own repository, releases on its own vX.Y.Z tags
+# and publishes its artifacts on artalized.com (REQ-PLATFORM-080).
+#
+# Order matters and is what the release workflow test pins:
+#   1. verify  -- rejects a tag that disagrees with the root VERSION file (naming both
+#                 versions), any component that drifts from it, and a changelog that has
+#                 not been stamped. Nothing is built or published before this passes.
+#   2. publish -- builds the one `artalized` Python distribution (wheel and sdist: server,
+#                 engine, CLI and the allowlisted packs) through scripts/release-platform.py,
+#                 the same operation a maintainer rehearses locally with --dry-run, publishes
+#                 it to PyPI (TestPyPI for a release candidate) through its PackageIndexSink
+#                 and attaches everything to the GitHub Release for the tag through its
+#                 GitHubReleaseSink, then installs the published version from the index and
+#                 runs the clean-machine check against it (docker, which the runner has). No
+#                 component distribution (artalized-server, -pipeline, -cli, -packs) is a
+#                 release artifact. The operation publishes only files that passed the overlap
+#                 check (REQ-SECURITY-020).
+#
+# The publish job is the single human approval point: it runs in the `release` environment,
+# whose required reviewer must approve before the job starts; the release operation refuses to
+# publish when that environment has no required reviewer. The tag push only triggers the run. The
+# index upload uses PyPI trusted publishing (`id-token: write`, an OIDC token this run mints), so
+# no PyPI token exists in any secret. The trusted publisher registered on PyPI and TestPyPI names
+# this repository, this file (release.yml) and the `release` environment; the release operation
+# refuses to publish from any other repository, and from this one while GitHub does not report it
+# as public.
+#
+# The changelog stamp is a pre-tag step (`scripts/release.py --version X.Y.Z
+# --stamp-changelog`, committed before tagging), so this workflow only verifies it and
+# never pushes to any branch. The full test matrix is not re-run here: ci.yml gates the
+# tagged commit, hence --skip-tests below.
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify the tag against the version source
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Components agree with VERSION
+        run: python3 scripts/release.py --check
+      - name: Tag, changelog stamp and release notes
+        run: python3 scripts/release-platform.py --tag "$GITHUB_REF_NAME" --verify-only
+
+  publish:
+    name: Build distributions, publish to the package index and attach the GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      # To read the protection rules of the `release` environment.
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ARTALIZED_BUILD_COMMIT: ${{ github.sha }}
+      ARTALIZED_APPROVAL_ENVIRONMENT: release
+    steps:
+      # The full history: the overlap check reads the builds to compare from it and refuses a
+      # shallow checkout.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - name: Build, verify and publish through the release operation
+        run: >
+          python3 scripts/release-platform.py
+          --tag "$GITHUB_REF_NAME"
+          --skip-tests

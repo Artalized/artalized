@@ -1,0 +1,13 @@
+{
+  "name": "example-stream-reason",
+  "input": "text",
+  "output": {
+    "processed_output": {
+      "type": "string"
+    }
+  },
+  "description": "Minimal streaming-agent contract for the reference pack — emits multi-step reasoning and a tool-call summary as incremental output chunks to demonstrate the live streaming runtime mode, then echoes input through write_output.",
+  "tools": [
+    "write_output"
+  ]
+}

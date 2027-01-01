@@ -1,0 +1,44 @@
+# E2E scenario for the reference final-message construct (example-final-message-outputs).
+#
+# Defining construct: `output_delivery: final_message` on an agent node
+# (REQ-PIPELINE-116). Under the `mock` binding profile the final-message node's
+# scripted workflow prints the structured ```json block as its final message and
+# calls no tool; the engine extracts and validates it, so the downstream consumer
+# can reference a typed output key. The sibling node in the default write_output
+# mode completes beside it. No live LLM.
+name: Reference — final-message outputs
+description: >
+  Triggers example-final-message-outputs under the mock profile and asserts the
+  final-message node completes (its declared outputs validated from the final
+  message), the write_output sibling completes, the downstream consumer completes
+  after referencing a validated output key, and the run completes.
+pipeline: reference:pipelines/example-final-message-outputs.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: summarise_final_message
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: summarise_final_message
+      contains: "```json"
+
+  - wait_state:
+      node: summarise_write_output
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: consume
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: consume
+      contains: "downstream consumed the final-message outputs"
+
+  - wait_run_state:
+      state: completed

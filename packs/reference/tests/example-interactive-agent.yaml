@@ -1,0 +1,59 @@
+# E2E scenario for the reference interactive-agent construct (example-interactive-agent).
+#
+# Defining construct: the interactive (human-in-the-loop) AGENT node driven by the
+# engine-shipped `human_input` MCP tool (REQ-PIPELINE-048). Under the `mock` binding
+# profile the `example-greet` contract resolves to its scripted mock workflow, which
+# calls `human_input` twice — a multi-turn dialogue. The scenario waits for each
+# hitl_needed pause, sends a reply and accepts it, then asserts the node resumes and
+# the run completes with the agent echoing the final reply (no live LLM).
+#
+# Proves AC-002 (pause/resume), AC-003 (multiple turns), and AC-004 (conversational
+# interactive agent end-to-end).
+name: Reference — interactive agent (human_input) node
+description: >
+  Triggers example-interactive-agent under the mock profile, answers two
+  human_input prompts (turn 0 and turn 1), and asserts the agent node completes
+  echoing the second reply, and the run completes.
+pipeline: reference:pipelines/example-interactive-agent.yaml
+agent: mock
+steps:
+  - trigger:
+
+  # Turn 0 — the agent asks for a name.
+  - wait_state:
+      node: converse
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_send:
+      node: converse
+      message: "Ada"
+
+  - hitl_accept:
+      node: converse
+
+  # Turn 1 — the agent asks where to travel; node pauses again.
+  - wait_state:
+      node: converse
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_send:
+      node: converse
+      message: "Tokyo"
+
+  - hitl_accept:
+      node: converse
+
+  - wait_state:
+      node: converse
+      state: completed
+      timeout_s: 30
+
+  # Note: assert_output checks the engine-captured stdout channel (as the
+  # example-workflow reference does), not the write_output file. The human
+  # reply round-trip ("Tokyo" reaching write_output) is asserted by the
+  # server integration test (test_human_input_e2e.py); here the two
+  # hitl_needed pauses + resume + completion prove the dialogue construct.
+  - wait_run_state:
+      state: completed

@@ -1,0 +1,32 @@
+# E2E scenario for the reference typed-outputs construct (example-typed-outputs).
+#
+# Defining construct: the typed `outputs:` schema on a script node
+# (REQ-PIPELINE-032). Asserts the producing script's outputs are validated and
+# the downstream consumer receives the validated value, with the run completing.
+name: Reference — typed node outputs
+description: >
+  Triggers example-typed-outputs and asserts the producing script node completes
+  (its JSON payload validates against the declared typed schema) and the
+  downstream consumer completes after referencing a validated output key, with
+  the run completing.
+pipeline: reference:pipelines/example-typed-outputs.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: produce
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: consume
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: consume
+      contains: "downstream consumed the validated summary"
+
+  - wait_run_state:
+      state: completed

@@ -1,0 +1,31 @@
+# E2E scenario for the reference `headline` construct (example-headline).
+#
+# Defining construct: the node headline progress channel. Asserts both nodes
+# complete (the declarative headline is emitted at `announce` start; the
+# runtime headlines are appended by `steps` via $ARTALIZED_HEADLINE_FILE) and
+# the run completes.
+name: Reference — node headline channel
+description: >
+  Triggers example-headline and asserts the declarative and runtime headline
+  emitting nodes complete, and the run completes.
+pipeline: reference:pipelines/example-headline.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: announce
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: steps
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: steps
+      contains: "runtime headlines appended"
+
+  - wait_run_state:
+      state: completed

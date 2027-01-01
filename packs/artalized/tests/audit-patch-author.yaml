@@ -1,0 +1,28 @@
+# E2E scenario for the audit-patch author pipeline (REQ-PIPELINE-109).
+#
+# Proves the pipeline itself -- node graph, contract, mock binding, mock workflow, fan-out over a
+# JSON array and the hand-off from the agent to the check -- registers, triggers and completes under
+# the mock profile, with one script finding. The checks on a returned patch are covered by
+# pipeline/tests/test_audit_patch_author_pack.py.
+name: Artalized -- Audit Patch Author (one script finding)
+description: >
+  Triggers audit-patch-author under the mock profile with one correctness finding on a script and
+  asserts the check node reports a usable patch and the run completes.
+pipeline: artalized:pipelines/audit-patch-author.yaml
+agent: mock
+steps:
+  - trigger:
+      inputs:
+        patch_items: '[{"patch_id": "patch-1", "node_identity": "workspace:audit-patch-target#total", "node_type": "script", "side_effects": "none", "scope": "correctness", "finding": {"reason": "The total leaves out the last amount.", "proposal": null}, "definition": {}, "allowed_files": ["audit_patch_total.py"], "files": [{"name": "audit_patch_total.py", "kind": "script", "pack_path": null, "installed_path": ".artalized/nodes/audit-patch-total/audit_patch_total.py", "content": "#!/usr/bin/env python3\nprint(42)  # audit-demo-correctness\n"}], "executions": [{"node_run_id": "execution-1", "resolved_inputs": {"amounts": "12,30,8"}, "stdin": null, "output": "42", "evidence": {}, "declared_output_keys": []}], "estimate_tokens": 1000}]'
+
+  - wait_state:
+      node: verify
+      state: completed
+      timeout_s: 60
+
+  - assert_output:
+      node: verify
+      contains: "1 of 1 cases passed"
+
+  - wait_run_state:
+      state: completed

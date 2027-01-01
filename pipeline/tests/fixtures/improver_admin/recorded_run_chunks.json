@@ -1,0 +1,111 @@
+{
+  "chunks": [
+    "[tool] Bash {\"command\": \"git status --short\", \"description\": \"status\"}",
+    "[tool result] ok",
+    "[tool] Bash {\"command\": \"gh pr view 12 --json state\"}",
+    "[tool result] ok",
+    "[tool] Bash {\"command\": \"git worktree add .worktrees/REQ-X -b req-x origin/master\"}",
+    "[tool result] ok",
+    "[tool] mcp__artalized_workspace__read_input {\"key\": \"requirement\"}",
+    "[tool result] ok",
+    "[tool] ToolSearch {\"query\": \"select:Read\", \"max_results\": 3}",
+    "[tool result] ok",
+    "[tool] Read {\"file_path\": \"/w/.acme/wip/REQ-X/progress.md\"}",
+    "[tool result] ok",
+    "[tool] Edit {\"file_path\": \"/w/.acme/wip/REQ-X/feedback.md\", \"old_string\": \"a\", \"new_string\": \"b\"}",
+    "[tool result] ok",
+    "[tool] Bash {\"command\": \".venv/bin/acme --help\"}",
+    "[tool result] ok",
+    "[tool] Read {\"file_path\": \"/w/pipeline/artalized_pipeline/runner.py\"}",
+    "[tool result] ok",
+    "[tool] Edit {\"file_path\": \"/w/pipeline/artalized_pipeline/runner.py\", \"old_string\": \"x\", \"new_string\": \"y\"}",
+    "[tool result] ok",
+    "[tool] Bash {\"command\": \"cd pipeline && timeout 600 uv run pytest tests/test_x.py -q\"}",
+    "[tool result] ok"
+  ],
+  "expected": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git status --short",
+        "description": "status"
+      },
+      "category": "git"
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "gh pr view 12 --json state"
+      },
+      "category": "gh"
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git worktree add .worktrees/REQ-X -b req-x origin/master"
+      },
+      "category": "worktree_branch"
+    },
+    {
+      "tool": "mcp__artalized_workspace__read_input",
+      "input": {
+        "key": "requirement"
+      },
+      "category": "input_reading"
+    },
+    {
+      "tool": "ToolSearch",
+      "input": {
+        "query": "select:Read",
+        "max_results": 3
+      },
+      "category": "cli_discovery"
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/w/.acme/wip/REQ-X/progress.md"
+      },
+      "category": "progress"
+    },
+    {
+      "tool": "Edit",
+      "input": {
+        "file_path": "/w/.acme/wip/REQ-X/feedback.md",
+        "old_string": "a",
+        "new_string": "b"
+      },
+      "category": "feedback_state"
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": ".venv/bin/acme --help"
+      },
+      "category": "cli_discovery"
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/w/pipeline/artalized_pipeline/runner.py"
+      },
+      "category": null
+    },
+    {
+      "tool": "Edit",
+      "input": {
+        "file_path": "/w/pipeline/artalized_pipeline/runner.py",
+        "old_string": "x",
+        "new_string": "y"
+      },
+      "category": null
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd pipeline && timeout 600 uv run pytest tests/test_x.py -q"
+      },
+      "category": null
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+# Reference pack example — an interactive agent node combined with streaming.
+#
+# Isolates the REQ-PIPELINE-059 construct: an `interactive: true` agent node
+# whose binding also sets `streaming: true`. The engine's streaming path
+# (`execute_agent_node` / `_stream_agent_json`) carries no gate on
+# `node.interactive`, so this combination already works end to end on the
+# engine side; the construct this pipeline demonstrates is the run monitor's
+# rendering split (REQ-PIPELINE-059 AC-003): the agent's reasoning/tool-call
+# activity streams live between `human_input` turns, but stays out of the
+# HITL conversation timeline, reachable only via the node thread's "Show
+# reasoning" toggle once it has actually been emitted.
+#
+# `binding_profile: mock` keeps out-of-the-box demo runs on the scripted mock
+# workflow (no real LLM required); the mock scenario scripts reasoning lines
+# before/between/after two `human_input` turns using the per-step `stdout`
+# field (REQ-PIPELINE-059's mock-schema extension), exercising the same
+# interleaving a real streaming-enabled `claude` agent produces.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-interactive-agent-streaming
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: an interactive agent combined with streaming.'
+  keywords:
+    - reference
+    - example
+    - interactive
+    - streaming
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 7f8ad1c7-6535-4185-a2a8-1b43d054eb4b
+      type: start
+      run_lane: main
+
+    converse:
+      uuid: 0f5fa658-6dcf-49d1-829d-ac133b926726
+      type: agent
+      interactive: true
+      contract: example-interactive-agent-streaming
+      label: "Interactive + streaming"
+      input:
+        text: "${nodes.begin.output}"

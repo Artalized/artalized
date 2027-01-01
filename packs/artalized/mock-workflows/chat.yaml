@@ -1,0 +1,17 @@
+name: chat
+description: >
+  Open-ended chat scenario for the artalized native chat pipeline's mock profile.
+  Calls human_input twice (a short two-turn dialogue) to exercise the multi-turn
+  pause/resume mechanics deterministically, without a real LLM. The chat contract
+  declares no output, so the scenario emits no stdout payload and never calls
+  write_output -- the completed conversation is the node's product.
+stdout_delay_ms: 50
+branches:
+  - default: true
+    steps:
+      - tool: human_input
+        args:
+          prompt: "Hi! I'm ready to chat about anything -- what's on your mind?"
+      - tool: human_input
+        args:
+          prompt: "Got it. Anything else, or are you all set?"

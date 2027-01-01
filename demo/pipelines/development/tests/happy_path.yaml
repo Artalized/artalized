@@ -1,0 +1,73 @@
+name: Happy Path
+description: >
+  Full pipeline run through the development pipeline. Triggers with a
+  description, proceeds through analyse, validate, sub-check, provides
+  a "yes" choice at the approve gate, accepts the review node after a
+  multi-turn dialogue, and asserts that decide routes to build which then
+  completes.
+agent: mock
+steps:
+  - trigger:
+      inputs:
+        project_description: "Add retry logic to the payment service"
+        approval_gate: "Yes"
+
+  - wait_state:
+      node: describe
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_send:
+      node: describe
+      message: "Add retry logic to the payment service"
+
+  - hitl_accept:
+      node: describe
+
+  - wait_state:
+      node: analyse
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: validate
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: sub_check
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: approve
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_choice:
+      node: approve
+      choice: "yes"
+
+  - wait_state:
+      node: review
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_send:
+      node: review
+      message: "approve"
+
+  - hitl_accept:
+      node: review
+
+  - wait_state:
+      node: decide
+      state: completed
+      timeout_s: 30
+
+  - assert_state:
+      node: build
+      state: completed
+
+  - wait_run_state:
+      state: completed

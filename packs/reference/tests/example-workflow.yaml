@@ -1,0 +1,29 @@
+# E2E scenario for the reference `agent`/workflow construct (example-workflow).
+#
+# Defining construct: the LLM-backed agent node. Under the `mock` binding profile
+# the `example-analyse` contract resolves to its scripted mock workflow, which
+# streams "Processing input..." to stdout (the node's recorded output) and writes
+# the processed result via the write_output MCP tool. Asserts the agent node
+# completes with the mock's stdout marker and the run completes — no live LLM
+# (AC-003).
+name: Reference — workflow (agent) node
+description: >
+  Triggers example-workflow under the mock profile and asserts the agent node
+  completes with the mock workflow's "Processing input..." stdout, and the run
+  completes.
+pipeline: reference:pipelines/example-workflow.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: analyse
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: analyse
+      contains: "Processing input"
+
+  - wait_run_state:
+      state: completed

@@ -1,0 +1,107 @@
+# Reference pack example -- a `retry:` block on a node inside a fan-out branch.
+#
+# Isolates how a bounded retry behaves inside a branch: the deciding node re-enters
+# `retry.from` in its own branch only, and every branch counts its own attempts.
+# See example-bounded-retry for the same block outside a fan-out.
+#
+# Topology:
+#
+#   [start:begin] --> [fan-out:regions] --> per item, one branch at a time:
+#
+#       [attempt] --> [decide] --> [settle] --> [merge:sync] --> [report]
+#           ^             |
+#           +--- retry ---+  (up to 2 extra attempts, in this branch only)
+#
+# Behaviour (scripted, no LLM):
+#   1. [attempt] -- the work that a retry repeats.
+#   2. [decide]  -- declares the typed output `verdict` and carries the `retry:` block.
+#                   Its script answers "ok" at once for the item `steady`, and "retry"
+#                   twice before "ok" for the item `flaky`. The `flaky` branch therefore
+#                   runs [attempt] and [decide] three times, the `steady` branch once.
+#   3. [settle]  -- runs once per branch, after the last attempt of that branch.
+#   4. [report]  -- reads the aggregated `verdicts`, which holds one entry per branch,
+#                   taken from the last attempt.
+#
+#   - `concurrency: sequential`: `steady` starts only after the retries of `flaky` ended.
+#   - Each attempt is its own `node_runs` row, with the branch in `item_key` and the
+#     number in `attempt`.
+#   - `retry.from` must be in the same branch scope as the deciding node.
+
+pipeline:
+  id: example-fan-out-branch-retry
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a bounded retry on a node inside a fan-out branch.'
+  keywords:
+    - reference
+    - example
+    - fan-out
+    - retry
+    - bounded retry
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: da9b9c13-fd8f-407b-9110-44fc60e9debd
+      type: start
+      run_lane: main
+
+    regions:
+      uuid: dc48e766-1cb1-4d1b-9fd8-f19f975a8e5e
+      type: fan-out
+      items:
+        - flaky
+        - steady
+      concurrency: sequential
+      outputs:
+        verdicts: "${nodes.decide.verdict}[]"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    attempt:
+      uuid: 240ea332-997e-4ea0-bf48-bdaf00decd43
+      type: script
+      script: echo "[example-fan-out-branch-retry] attempt -- repeated by a retry of this branch"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.regions.output}"
+        branch: "${item.value}"
+
+    decide:
+      uuid: 752644f6-6564-40be-a3d6-51adf32d5f2a
+      type: script
+      script: reference:scripts/branch_retry_decide.py
+      input:
+        upstream_output: "${nodes.attempt.output}"
+        branch: "${item.value}"
+      outputs:
+        verdict: "stdout"
+      retry:
+        max_attempts: 2
+        from: attempt
+        when: nodes.decide.verdict == 'retry'
+
+    settle:
+      uuid: 1e484f4a-380e-4ad2-a498-2e579ed5a28e
+      type: script
+      script: echo "[example-fan-out-branch-retry] settle -- once per branch, after its last attempt"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.decide.verdict}"
+
+    sync:
+      uuid: f81a05d9-fdf9-4d1b-b2dd-76090b095251
+      type: merge
+      input:
+        upstream_output: "${nodes.settle.output}"
+
+    report:
+      uuid: 67516a06-4796-4034-81ce-707575da30ee
+      type: script
+      script: |
+        python3 -c 'import sys, json; print("verdicts:", json.load(sys.stdin)["verdicts"])'
+      input:
+        upstream_output: "${nodes.sync.output}"
+        verdicts: "${nodes.regions.verdicts}"

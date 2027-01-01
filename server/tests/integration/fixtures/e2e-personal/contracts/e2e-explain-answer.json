@@ -1,0 +1,17 @@
+{
+  "name": "e2e-explain-answer",
+  "input": {
+    "question": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "answer": {
+      "type": "string"
+    }
+  },
+  "description": "Answers one free-text question in a few plain sentences.",
+  "tools": [
+    "write_output"
+  ]
+}

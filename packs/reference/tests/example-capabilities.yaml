@@ -1,0 +1,41 @@
+# E2E scenario for the reference capability-declaration construct
+# (example-capabilities).
+#
+# Defining construct: the per-node `capabilities:` declaration. Asserts the
+# grant is conveyed to the node that declared it and withheld from the node that
+# did not, using the resolver configuration the network grant binds into the
+# sandbox as an entirely offline discriminator.
+name: Reference — node capability declaration
+description: >
+  Triggers example-capabilities and asserts the declaring node observes its
+  conveyed grants (resolver visible, credential injected) while the node that
+  declared nothing observes neither, and the run completes.
+pipeline: .artalized/prefabs/reference/pipelines/example-capabilities.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: granted
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: granted
+      contains: "[granted] resolver visible: yes"
+
+  - wait_state:
+      node: denied
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: denied
+      contains: "[denied] resolver visible: no"
+
+  - assert_output:
+      node: denied
+      contains: "[denied] NO_PROXY injected: absent"
+
+  - wait_run_state:
+      state: completed

@@ -1,0 +1,28 @@
+# E2E scenario for the pipeline supervisor (REQ-CLI-035).
+#
+# Supervises the zero-spend reference pipeline `reference:example-script` under the mock profile.
+# The target spends nothing and needs no credential, so the `authorize` gate is skipped; the target
+# completes, so the supervision takes the success path (watch -> cleanup -> usage -> report) and the
+# `evidence`, `classify` and `reproduce` nodes are skipped. The harness (demo/run_tests.py) cannot
+# answer a gate or leave a target unanswered, so the stall, authorization, ceiling and classified-
+# failure paths are proven by the stage-script unit tests and the real-server walkthrough in
+# doc/demo.md instead.
+name: Artalized -- Pipeline Supervisor (zero-spend target completes)
+description: >
+  Triggers pipeline-supervisor under the mock profile against the reference pipeline
+  example-script, and asserts the report node completes and the run completes.
+pipeline: artalized:pipelines/pipeline-supervisor.yaml
+agent: mock
+steps:
+  - trigger:
+      inputs:
+        target: "reference:example-script"
+        poll_interval_seconds: "1"
+
+  - wait_state:
+      node: report
+      state: completed
+      timeout_s: 120
+
+  - wait_run_state:
+      state: completed

@@ -1,0 +1,24 @@
+# E2E scenario for the reference static `fan-out` + `merge` construct
+# (example-fan-out-static).
+#
+# Defining construct: static fan-out splits into one branch per inline `items:`
+# entry (alpha, beta), and the downstream merge gates until every spawned branch
+# reaches a terminal state. The fan-out node itself runs no user code and emits no
+# node-run state — a completed merge is the assertable signal that the branches
+# were spawned and all completed (AC-002: "the merge completes").
+name: Reference — static fan-out + merge
+description: >
+  Triggers example-fan-out-static and asserts the merge node completes (gating on
+  both spawned branches) and the run completes.
+pipeline: reference:pipelines/example-fan-out-static.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: sync
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

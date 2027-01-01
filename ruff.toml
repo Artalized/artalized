@@ -1,0 +1,22 @@
+# Shared ruff configuration for server/, pipeline/, cli/ and mock/ (single source;
+# ruff discovers this file hierarchically from each component directory).
+line-length = 100
+target-version = "py311"
+
+[lint]
+# Lenient adoption baseline, selected explicitly because ruff's implicit default
+# set is much broader. Widen this list over time.
+select = ["E4", "E7", "E9", "F", "I"]
+
+[lint.isort]
+known-first-party = [
+    "artalized_server",
+    "artalized_pipeline",
+    "artalized_cli",
+    "artalized_mock",
+    "artalized_packs",
+]
+
+[format]
+quote-style = "double"
+indent-style = "space"

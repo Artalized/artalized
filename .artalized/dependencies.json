@@ -1,0 +1,11 @@
+{
+  "packs": [
+    {
+      "name": "git-ops",
+      "origin": "https://github.com/Artalized/git-ops/releases/download/v0.1.0/git-ops-0.1.0.tar.gz",
+      "sha256": "2019bdb7b427950e6ae105791be967d8d67deece6e579a21a69f809c24289c47",
+      "publisher": "artalized",
+      "signature": "kKaWSDTWAP4SlDxywJTA+cQsakUG0AH/xwfUfr8D+7sA4rUaj7Ibs6FvLlSHCXmtcRsvLNOczMtn7EQTgKdqDg=="
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+# Reference pack example -- a `start` node with a `concurrency_key`.
+#
+# The lane allows one run at a time under `drop`, counted per value of the key:
+# a second launch for the same item is refused with `concurrency_key_held` while
+# the first one waits at its gate, and a launch for another item starts at once.
+# A keyed run takes no worktree occupancy lock.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-concurrency-key
+  pack: artalized/reference
+  user_invocable: true
+  binding_profile: mock
+  description: 'Reference example: one run per item at a time, held at a confirmation gate.'
+  keywords:
+    - reference
+    - example
+    - concurrency
+    - key
+    - start
+
+  inputs:
+    item:
+      type: text
+      label: "Item this run works on"
+      source: external
+      default: "demo"
+
+  nodes:
+    begin:
+      uuid: 0e6f3c1a-9b7d-4a52-8f0c-3d9a5b2e7c41
+      type: start
+      run_lane: main
+      max_concurrent_runs: 1
+      on_cap_reached: drop
+      concurrency_key: "item:${pipeline.item}"
+
+    hold:
+      uuid: 5a2d8e74-1c3b-4f96-b0a8-7e4c9d1f6a25
+      type: script
+      interactive: true
+      label: "Finish the run that holds this item"
+      script: |
+        printf '{"prompt": "Finish this run and free its item?", "type": "choice", "choices": ["yes"]}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        rm "$ARTALIZED_DIALOG_DIR/response.json"
+        echo released
+      outputs:
+        output: stdout
+      input:
+        upstream_output: "${nodes.begin.output}"

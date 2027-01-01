@@ -1,0 +1,13 @@
+{
+  "name": "example-replay-draft",
+  "input": "text",
+  "output": {
+    "processed_output": {
+      "type": "string"
+    }
+  },
+  "description": "Minimal agent contract for the reference pack's replay example -- echoes input through write_output so a replay of the node has a recorded output to compare.",
+  "tools": [
+    "write_output"
+  ]
+}

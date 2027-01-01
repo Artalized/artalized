@@ -1,0 +1,125 @@
+# Demo pipeline — terminal-triggered ambient invocation context, AND the
+# declared-relevance half of the same contract (REQ-UI-063).
+#
+# Demonstrates that a run started from the terminal with the `ai` entrypoint
+# executes in the *caller's* worktree, not the frozen registration workspace.
+# The `ai` client attaches an ambient invocation-context contract
+# (cwd, branch, worktree, repo_root) to the trigger; the server resolves the
+# caller's cwd back to its owning registered workspace and threads the caller's
+# worktree to the engine as `--exec-cwd`. Each node then runs with its working
+# directory set to that worktree, while the pipeline definition (this YAML)
+# still resolves from the registered workspace's `.artalized/`.
+#
+# The pipeline also declares `context: { branch: relevant }`: the launch
+# dialog renders a "Branch" input for this pipeline (a declared field is the
+# ONLY thing that makes a context field appear in the dialog), and whatever
+# value lands there — a human's launcher pick, OR `ai`'s ambient branch when
+# triggered from the terminal — is seeded into `${pipeline.branch}`
+# identically. The `report_declared_context` node proves the two trigger
+# paths converge on the same value.
+#
+# Topology:
+#
+#   [start:main] ──► [report-context (inline)] ──► [report-context-file (file ref)] ──► [report-declared-context]
+#
+# Nodes used:
+#   start   — manual trigger entry point.
+#   script  — `report_context`: deterministic step whose INLINE shell reports
+#             the execution directory and git facts.
+#   script  — `report_context_file`: the same report via a relative
+#             `script:` FILE REFERENCE (demo/scripts/report_invocation_context.py).
+#             This exercises the definition-root / execution-cwd split: the
+#             script FILE is resolved from the owning registered workspace's
+#             `.artalized/` (the definition root), while the subprocess still
+#             runs with its working directory set to the caller's worktree. This
+#             is the same resolution the commit pack's gitignored pack
+#             scripts rely on, so a file-reference node works from a worktree
+#             even when the referenced file is absent from that worktree.
+#   script  — `report_declared_context`: echoes `${pipeline.branch}`, the
+#             declared-relevance field REQ-UI-063 introduces — distinct from
+#             the ambient shell probing the two nodes above perform directly.
+#
+# Run it out-of-the-box (no LLM/agent dependency): trigger from a worktree with
+# `ai terminal-context` and observe all three nodes reporting that worktree's
+# branch — the two ambient-probing nodes and the declared-context node agree,
+# proving the declared field is seeded from the same ambient facts `ai`
+# attaches. A run triggered without a terminal context (register.sh) executes
+# in the workspace and `report_declared_context` prints an empty branch. A run
+# triggered from the UI launcher shows a "Branch" field in the launch dialog
+# (because `context:` declares it relevant); a human-supplied value there
+# flows into `report_declared_context`'s output identically to the terminal
+# path — the two trigger surfaces share one contract.
+
+pipeline:
+  id: terminal-context
+  pack: artalized/demo
+  # No binding_profile: this is a pure `script` pipeline with no agent/workflow
+  # nodes, so no executable binding is resolved and it runs without an LLM.
+  auto_start: false
+
+  context:
+    branch: relevant
+
+  nodes:
+    main:
+      uuid: 0c86415a-4163-4daa-a582-080b7f0e4eb6
+      name: 'Start #1'
+      type: start
+      run_lane: main
+
+    report_context:
+      uuid: c2836322-1c94-4d16-b030-19dea242fabc
+      name: 'Report Invocation Context'
+      type: script
+      # Runs via `/bin/sh -c` with the working directory set to the run's
+      # execution cwd (the caller's worktree for a terminal-triggered run,
+      # else the workspace). Git lookups are guarded so the node prints a
+      # clean line even outside a git repository.
+      script: |
+        echo "cwd=$(pwd)"
+        if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+          echo "worktree=$(git rev-parse --show-toplevel 2>/dev/null)"
+          echo "branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
+          echo "git_common_dir=$(git rev-parse --git-common-dir 2>/dev/null)"
+        else
+          echo "worktree=<not a git repository>"
+          echo "branch=<not a git repository>"
+          echo "git_common_dir=<not a git repository>"
+        fi
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    report_context_file:
+      uuid: 6f2b1d0e-8c47-4a9e-9b3a-2d5c7e91a4f0
+      name: 'Report Invocation Context (file reference)'
+      type: script
+      # Relative `script:` FILE REFERENCE. The engine resolves the file from the
+      # owning registered workspace's `.artalized/` (the definition root) to an
+      # absolute path, then runs it with the working directory set to the run's
+      # execution cwd (the caller's worktree for a terminal-triggered run). The
+      # referenced script therefore need not exist inside the worktree — the same
+      # resolution the commit pack's gitignored pack scripts depend on.
+      script: demo/scripts/report_invocation_context.py
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.report_context.output}"
+
+    report_declared_context:
+      uuid: 8a3e7c19-4f6b-4a2d-9e1c-2b7d5f8a0c33
+      name: 'Report Declared Context Field'
+      type: script
+      # The resolved input map (including `branch`, this pipeline's declared
+      # context field — REQ-UI-063) arrives as a JSON object on stdin, the
+      # same mechanism example-inputs.yaml uses to echo declared `inputs:`
+      # values; `branch` here is seeded from the run's persisted invocation
+      # context rather than a caller-supplied literal. Empty ("") when no
+      # invocation context was recorded on the run (register.sh, or a UI
+      # launch with the field left blank) — never a hard failure, matching
+      # the "never blocking the trigger" default.
+      script: 'echo "[terminal-context] resolved context field: $(cat)"'
+      input:
+        upstream_output: "${nodes.report_context_file.output}"
+        branch: "${pipeline.branch}"

@@ -1,0 +1,11 @@
+# Real wiring for the example `example-optional-instruction-files` pipeline:
+# every optional entry that matches a file is loaded into the real `claude`
+# session. An entry matching nothing is skipped, so the pipeline starts in any
+# workspace.
+
+binding:
+  pipeline: example-optional-instruction-files
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-analyse: acme:example-analyse

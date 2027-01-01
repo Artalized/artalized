@@ -1,0 +1,24 @@
+{
+  "name": "audit-patch-author",
+  "input": {
+    "item": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "edits": {
+      "type": "object"
+    },
+    "expected_results": {
+      "type": "list",
+      "items": {
+        "type": "object"
+      }
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "description": "Audit-patch author (REQ-PIPELINE-109): writes the smallest patch that removes one deep-audit finding from the node its item describes, and returns it as data. edits maps the name of each changed file, one of the item's allowed_files, to its full new content; an empty object means the finding cannot be patched. expected_results holds one object per execution of the item for a patch that changes a script, a helper or a contract: execution (its 1-based position), and either the result the corrected script gives (exit_code, stdout, outputs) or, for a contract, accepts (whether the contract accepts the recorded output); it is an empty list for any other patch. reason says what was changed, or why nothing was. The node has no tools: a script node checks the file names, writes scratch copies and runs the regression test, and the server writes the patched copy.",
+  "tools": []
+}

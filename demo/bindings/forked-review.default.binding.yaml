@@ -1,0 +1,17 @@
+# Production wiring for the demo `forked-review` pipeline.
+#
+# Maps both contracts to real workflow implementations under
+# `acme:<name>`. Neither real workflow file is shipped by the demo
+# pack; this binding exists so a target deployment with the `acme`
+# pack installed can drive the pipeline through `claude` end-to-end,
+# including an actual resumed transcript for `note` and `apply` -- the one
+# thing the mock profile cannot demonstrate. The demo drives it via the
+# `mock` profile instead.
+
+binding:
+  pipeline: forked-review
+  profile: default
+  ai_tool: claude
+  resolve:
+    analyse: acme:analyse
+    narrate: acme:narrate

@@ -1,0 +1,7 @@
+{
+  "fixture": {
+    "source": "git fetch stderr, exit 128"
+  },
+  "failure_reason": "git fetch failed: fatal: unable to access 'https://github.com/example/project.git/': Could not resolve host: github.com",
+  "expected_class": "git_remote_unavailable"
+}

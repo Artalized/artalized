@@ -1,0 +1,15 @@
+# Production wiring for the demo `development` pipeline.
+#
+# Maps each contract declared by the pipeline's workflow/agent_router nodes to a
+# real workflow implementation under `acme:<name>`. The real workflow
+# files are not shipped by the demo pack; this binding exists so a
+# target deployment with the `acme` pack installed can drive the
+# pipeline through `claude` end-to-end.
+
+binding:
+  pipeline: development
+  profile: default
+  ai_tool: claude
+  resolve:
+    analyse: acme:analyse
+    decide: acme:decide

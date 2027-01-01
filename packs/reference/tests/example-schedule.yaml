@@ -1,0 +1,27 @@
+# E2E scenario for the reference schedule construct (example-schedule).
+#
+# Defining construct: the pipeline-level `schedule:` block. The cron expression
+# itself fires on the clock and cannot be waited for in a scenario, so this
+# triggers the pipeline directly: it proves the pipeline carrying the block
+# registers, starts and runs to completion, which is what the server registers
+# the schedule against.
+name: Reference — pipeline-level schedule
+description: >
+  Triggers example-schedule and asserts the pipeline that declares a cron
+  schedule in its own YAML starts and its node runs to completion.
+pipeline: .artalized/prefabs/reference/pipelines/example-schedule.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: tick
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: tick
+      contains: "[example-schedule] the declared schedule fired this run"
+
+  - wait_run_state:
+      state: completed

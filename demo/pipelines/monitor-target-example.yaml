@@ -1,0 +1,41 @@
+# Demo target pipeline for the Autonomous Pipeline Monitor (REQ-PLATFORM-030).
+#
+# A small, deterministic pipeline (mock binding, no live LLM) that
+# demo/scripts/monitor-demo.py triggers as the monitor's TARGET run: it
+# exists purely to give the monitor something real to observe via
+# `list_target_run_node_outputs` -- two nodes that complete quickly, so the
+# demo script can point the monitor at a genuine `runs.id` and inspect the
+# state store the monitor itself reads from.
+#
+# Declares `confidence_threshold: "0.5"` so the demo script can exercise
+# both monitor modes: a low-confidence proposal (below 0.5) queues for
+# review; a high-confidence one (at/above 0.5) applies immediately.
+
+pipeline:
+  id: monitor-target-example
+  pack: artalized/demo
+  user_invocable: true
+  binding_profile: mock
+  confidence_threshold: "0.5"
+
+  nodes:
+    begin:
+      uuid: 7d8e4132-0a5f-4b6c-9d70-3c4e5f607182
+      type: start
+      run_lane: main
+
+    draft:
+      outputs:
+        output: "stdout"
+      uuid: 8e9f5243-1b60-4c7d-0e81-4d5f60718293
+      type: script
+      script: echo "[monitor-target-example] draft produced"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    finalize:
+      uuid: 9fa06354-2c71-4d8e-1f92-5e60718293a4
+      type: script
+      script: echo "[monitor-target-example] finalized"
+      input:
+        upstream_output: "${nodes.draft.output}"

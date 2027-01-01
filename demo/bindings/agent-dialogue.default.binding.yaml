@@ -1,0 +1,20 @@
+# Production wiring for the demo `agent-dialogue` pipeline.
+#
+# Maps the interactive agent node's `concierge` contract to a real workflow
+# implementation under `acme:<name>`. The real workflow file is not
+# shipped by the demo pack; this binding exists so a target deployment with
+# the `acme` pack installed can drive the dialogue through `claude`
+# end-to-end. The demo drives it via the `mock` profile.
+#
+# `streaming: true` (REQ-PIPELINE-059), matching `chat.default.binding.yaml`:
+# an interactive agent node already streams its reasoning/tool-call activity
+# across human_input pauses with no engine-side gate on `interactive` -- this
+# just opts the real path in the same way the mock binding does.
+
+binding:
+  pipeline: agent-dialogue
+  profile: default
+  ai_tool: claude
+  streaming: true
+  resolve:
+    concierge: acme:concierge

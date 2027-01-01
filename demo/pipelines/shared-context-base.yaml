@@ -1,0 +1,70 @@
+# Demo pipeline — a downstream agent node names its base session explicitly
+# (REQ-PIPELINE-078).
+#
+# End-to-end scenario for `base_session:`. Three agent nodes sit on one
+# sequential path:
+#
+#   [main] ──► [plan] ──► [note] ──► [apply]
+#
+#   1. [plan]  — starts a fresh session (contract: analyse).
+#   2. [note]  — `context: shared` with `base_session` omitted, so it
+#                defaults to `predecessor` and resumes [plan]'s session —
+#                today's implicit chain behaviour, stated explicitly.
+#   3. [apply] — `context: shared` with `base_session: plan`, so it resumes
+#                [plan]'s session directly rather than [note]'s. Whatever
+#                [note] said along the way never reaches [apply].
+#
+# Scope of this demonstration under `binding_profile: mock`: the mock agent
+# CLI has no session concept and accepts no `--resume` flag -- `--resume` is
+# only ever emitted on the real-AI-tool CLI path. This pipeline exercises the
+# `base_session` declaration and its startup validation (an invalid or
+# concurrently-contended base is refused before any node runs), but running
+# it on the mock binding does NOT prove that [apply] actually resumed
+# [plan]'s transcript rather than [note]'s -- that requires a real-AI-tool
+# run. See doc/demo.md's section for this pipeline and
+# doc/nodes/agent.md's Gotchas section for the same caveat.
+#
+# This pipeline is part of the demo project (artalized/demo). It is copied
+# into the demo workspace by demo/setup.sh and registered by demo/register.sh
+# alongside the other demo scenario pipelines.
+
+pipeline:
+  id: shared-context-base
+  pack: artalized/demo
+  binding_profile: mock
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 7a2d9c14-4b6e-4f0a-9d3c-1e8b5a7f2c60
+      type: start
+      run_lane: main
+
+    plan:
+      uuid: 3f8e1a92-6c4d-4b17-8a5e-9d0c2b6f4e83
+      type: agent
+      contract: analyse
+      label: "Plan the change"
+      input:
+        text: "${nodes.main.output}"
+
+    note:
+      uuid: b5d7c206-2a9f-4e83-b1c6-7f4d8a0e3b95
+      type: agent
+      contract: narrate
+      context: shared
+      label: "Aside (resumes plan by default)"
+      # base_session omitted -> defaults to `predecessor`, i.e. `plan`.
+      input:
+        text: "${nodes.plan.output}"
+
+    apply:
+      uuid: e91a4c73-5d0b-4f28-9c6a-2b8e1d5a7f34
+      type: agent
+      contract: narrate
+      context: shared
+      base_session: plan
+      label: "Apply (names plan directly, skipping note's aside)"
+      result: true
+      input:
+        text: "${nodes.note.output}"

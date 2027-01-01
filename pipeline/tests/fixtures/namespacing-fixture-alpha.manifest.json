@@ -1,0 +1,33 @@
+{
+  "workflow_id": "namespacing-fixture.alpha",
+  "inputs": {},
+  "flow": [
+    "body"
+  ],
+  "fragments": [
+    {
+      "id": "body",
+      "reference": "namespacing-fixture.alpha/micro/body.md",
+      "summary": "Alpha's own fragment, deliberately reusing the fragment id `body` that the real, currently-shipped `acme.review` manifest also declares (REQ-EXTENSION-028 AC-004). Before namespacing, projecting this workflow into the same pack as acme.review, or as namespacing-fixture.beta, would have overwritten whichever bundle was written first -- exactly the class of collision the requirement's Description names, which acme.review's own upstream fragment rename once had to dodge.",
+      "caller_contract": {},
+      "output": {},
+      "conditionals": [],
+      "execution_kind": "agent",
+      "capabilities": null,
+      "section": null,
+      "phase": null,
+      "step": null,
+      "body": "Alpha's own body. It must never appear in beta's or acme.review's projected bundle for the same fragment id.",
+      "commands": [],
+      "invoke": [],
+      "interaction": null,
+      "fills": null,
+      "host": null,
+      "when": null,
+      "outcomes": [],
+      "outcome_selector": null,
+      "recovery": null,
+      "gated": false
+    }
+  ]
+}

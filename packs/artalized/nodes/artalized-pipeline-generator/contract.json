@@ -1,0 +1,8 @@
+{
+  "name": "artalized-pipeline-generator",
+  "input": "text",
+  "description": "Interactively designs one Artalized pipeline through a three-gate conversation (Discover, Propose, Generate) and writes the resulting pipeline YAML to a developer-chosen destination. Refuses to advance past a gate until its condition is met, halts rather than substituting an unavailable node, and writes either a complete YAML or nothing. Declares no typed output -- the artifact is the file written at the chosen destination, not a value routed downstream.",
+  "tools": [
+    "human_input"
+  ]
+}

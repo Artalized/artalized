@@ -1,0 +1,12 @@
+# Real wiring for the example `example-context-presets` pipeline: the declared
+# `context_sources` presets are resolved against the workspace and loaded into
+# real `claude` sessions. Presets resolve leniently, so a workspace without a
+# `CLAUDE.local.md` or `.claude/rules/*.md` still starts the pipeline; the
+# missing preset is skipped and reported on the node's offered-context record.
+
+binding:
+  pipeline: example-context-presets
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-analyse: acme:example-analyse

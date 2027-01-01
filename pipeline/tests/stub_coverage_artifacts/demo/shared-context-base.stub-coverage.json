@@ -1,0 +1,14 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "default": {
+      "expected_terminals": [
+        "apply"
+      ],
+      "forced_node": "",
+      "forced_value": ""
+    }
+  },
+  "pipeline": "shared-context-base"
+}

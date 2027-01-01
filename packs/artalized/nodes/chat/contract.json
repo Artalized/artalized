@@ -1,0 +1,8 @@
+{
+  "name": "chat",
+  "input": "text",
+  "description": "Open-ended conversational agent contract for the artalized native chat pipeline. Converses freely with the human on any topic via repeated human_input calls, continuing with no hardcoded turn limit until the human signals they are finished (e.g. \"bye\", \"done\"), then sends a closing message and completes. Declares no typed output -- the conversation itself is the node's product, not a structured artifact.",
+  "tools": [
+    "human_input"
+  ]
+}

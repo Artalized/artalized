@@ -1,0 +1,72 @@
+# Demo pipeline — Weekend Trip Planner interactive dialogue showcase.
+#
+# Demonstrates multi-turn human-agent dialogue using three chained interactive
+# script nodes (REQ-PIPELINE-027). Each node is one turn of the conversation:
+#
+#   begin --> ask_destination --> ask_activities --> ask_travel_mode
+#
+# The dialog channel (ARTALIZED_DIALOG_DIR) handles pause/resume natively.
+# Each script writes a request.json prompt and waits for response.json.
+#
+# ask_travel_mode additionally writes a `content_blocks` structured-choice
+# block into request.json (REQ-SERVER-009). The dialog engine threads it
+# through to the `hitl_items` row untouched; the server's `hitl.get_chunk`
+# response surfaces it on the turn's final chunk, and a client answers it via
+# `hitl.respond.*`'s `selected_choice` field (see demo/scripts/hitl_client.py
+# --choice). The legacy `prompt` / `type: text` fields still drive this
+# file-protocol turn as free text, unaffected by the added block.
+#
+# This pipeline is part of the demo project (artalized/demo). It is copied
+# into the demo workspace by demo/setup.sh and registered alongside
+# the other demo pipelines.
+
+pipeline:
+  id: hitl-dialogue
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    begin:
+      uuid: 579a758d-23f1-41f5-a80e-d1cdbafdcabc
+      type: start
+      run_lane: main
+
+    ask_destination:
+      uuid: 02645efd-9871-4571-9a01-f51295effeaa
+      type: script
+      interactive: true
+      label: "Gathering trip destination"
+      script: |
+        printf '{"prompt": "Where would you like to go this weekend? (mountains, beach, city, countryside, etc.)", "type": "text"}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    ask_activities:
+      uuid: 76edb175-4c56-4d64-bdd9-cbc9498b3f1a
+      type: script
+      interactive: true
+      label: "Gathering activity preferences"
+      script: |
+        printf '{"prompt": "What activities do you enjoy? (hiking, food, museums, relaxation, nightlife, etc.)", "type": "text"}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.ask_destination.output}"
+
+    ask_travel_mode:
+      uuid: 8f2c1a4e-6b7d-4e3f-9a5c-1d0e7b3f2c6a
+      type: script
+      interactive: true
+      label: "Choosing a travel mode"
+      script: |
+        printf '{"prompt": "How would you like to travel?", "type": "text", "content_blocks": [{"type": "choice", "options": [{"label": "Driving", "value": "driving"}, {"label": "Train", "value": "train"}, {"label": "Flying", "value": "flying"}]}]}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])"
+      input:
+        upstream_output: "${nodes.ask_activities.output}"

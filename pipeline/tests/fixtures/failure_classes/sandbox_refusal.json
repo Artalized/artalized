@@ -1,0 +1,7 @@
+{
+  "fixture": {
+    "source": "script node under the extension sandbox, exit 1"
+  },
+  "failure_reason": "curl: (6) Could not resolve host: internal.example -- Temporary failure in name resolution",
+  "expected_class": "sandbox_refusal"
+}

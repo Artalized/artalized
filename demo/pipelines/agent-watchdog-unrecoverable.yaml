@@ -1,0 +1,95 @@
+# Demo pipeline — Agent Watchdog unrecoverable failure (REQ-PIPELINE-060).
+#
+# Sibling scenario to demo/pipelines/agent-watchdog.yaml: the recovery skill
+# attempts a repair but signals LOW confidence, so the engine's recovery
+# confidence gate never clears and the candidate output is not trusted. The
+# run fails terminally exactly as it would with no watchdog attached, but
+# only after a watchdog incident -- the diagnosis, the action attempted, and
+# the recovered-versus-failed outcome -- is written to the incident store.
+# The watchdog never opens a mid-run human interaction, whether recovery
+# succeeds or not.
+#
+# REQ-PIPELINE-063: this scenario also demonstrates the API-METERED cap
+# profile -- `max_attempts: 2` and `max_budget: 5000` set explicitly
+# (contrast with the sibling demo/pipelines/agent-watchdog.yaml, which shows
+# the subscription profile: `max_attempts: 2` with `max_budget` unset).
+# Because the mock recovery skill always signals low confidence deterministically, both attempts run and both fail
+# the confidence gate, so the incident's `attempts` field reads 2 -- proving
+# `max_attempts` bounds a real multi-cycle loop, not just a single try. No
+# real cost-usage signal exists anywhere in the codebase today (see the
+# requirement's Open Questions), so `budget_consumed` reads unmeasured even
+# though `max_budget` is configured -- an absent cost signal never trips the
+# budget cap on its own.
+#
+# Topology:
+#
+#   [main] ──► [prepare] ──► [deploy] ──► [announce]
+#                              (fails; the Agent
+#                               Watchdog attempts
+#                               recovery twice, then
+#                               the run still fails)
+#
+# Behaviour:
+#   1. [main]     — manual trigger entry point
+#   2. [prepare]  — always succeeds, proves the run started normally
+#   3. [deploy]   — exits 2 with diagnostic stderr; the engine invokes the
+#                   bound `mock:agent-watchdog-unrecoverable` skill up to
+#                   `max_attempts: 2` times, which signals low confidence
+#                   both times, so recovery never clears the gate and the
+#                   run fails terminally
+#   4. [announce] — downstream of [deploy]; never reached, exactly like
+#                   demo/pipelines/incident-store.yaml
+#
+# Inspect the enriched incident headlessly:
+#   pipeline/.venv/bin/artalized-engine incidents --db ~/.artalized/state.db
+# The incident's suggested_fix carries the watchdog's own diagnosis, the
+# action it attempted, the "outcome: failed" marker, the actual `attempts`
+# made (2), and the `budget_consumed` reading (unmeasured) -- alongside the
+# plain failure_reason a watchdog-less run would have recorded on its own.
+# `--format json` surfaces the same `attempts`/`budget_consumed` values as
+# their own incident row columns.
+
+pipeline:
+  id: agent-watchdog-unrecoverable
+  pack: artalized/demo
+  binding_profile: mock
+  user_invocable: true
+
+  watchdog:
+    skill: mock:agent-watchdog-unrecoverable
+    enabled: true
+    # API-metered profile (REQ-PIPELINE-063 AC-001): more than one recovery
+    # attempt per node, bounded by a per-run token ceiling.
+    max_attempts: 2
+    max_budget: 5000
+
+  nodes:
+    main:
+      uuid: 5f5a3d3e-6b7c-8d9e-2f0a-1b2c3d4e5f6a
+      type: start
+      run_lane: main
+
+    prepare:
+      outputs:
+        output: "stdout"
+      uuid: 6a6b4e4f-7c8d-9e0f-3a1b-2c3d4e5f6a7b
+      type: script
+      script: echo "[agent-watchdog-unrecoverable] prepare — always succeeds"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    deploy:
+      outputs:
+        output: "stdout"
+      uuid: 7b7c5f5a-8d9e-0f1a-4b2c-3d4e5f6a7b8c
+      type: script
+      script: demo/scripts/deploy_needs_recovery.py
+      input:
+        upstream_output: "${nodes.prepare.output}"
+
+    announce:
+      uuid: 8c8d6a6b-9e0f-1a2b-5c3d-4e5f6a7b8c9d
+      type: script
+      script: echo "[agent-watchdog-unrecoverable] announce — unreachable past the failure"
+      input:
+        upstream_output: "${nodes.deploy.output}"

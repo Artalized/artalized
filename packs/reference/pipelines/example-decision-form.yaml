@@ -1,0 +1,87 @@
+# Reference pack example — a review gate's decision form in isolation
+# (REQ-PIPELINE-129).
+#
+# Demonstrates:
+#   - `produces.decision_form` (AC-005): `check` is a script producer whose
+#     typed `rows` output is a list of per-item rows. Its `decision_form`
+#     names the list (`rows`), the row's display label (`item`), a read-only
+#     context line (`note`), one closed choice set (`decision`: keep, swap or
+#     drop) and one free-text field (`comment`). The engine cross-checks the
+#     form against the `outputs:` schema at startup and validates the rows on
+#     node exit.
+#   - `type: review` (AC-005): `gate` pauses on `check`'s typed `rows`. The
+#     review panel renders one row per item with the choice and the comment
+#     as editable fields; an edited approval changes only those fields and
+#     passes the edited rows to `apply` without re-running `check`. A plain
+#     approval passes the rows unchanged; a rejection re-runs `check` and
+#     discards any row edits.
+#
+# A typed-rows producer feeds the gate through `${nodes.check.rows}`: the
+# implicit `${nodes.check.output}` is rejected for a script node that
+# declares `outputs:`.
+#
+# Authoring: script-only (the cheapest node type that satisfies the work, per
+# doc/pipeline-authoring.md "Node type selection"); `review` is the human
+# gate. No agent node, so no model tier or session context applies.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-decision-form
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a review gate with a decision form.'
+  keywords:
+    - reference
+    - example
+    - decision form
+    - review gate
+
+  nodes:
+    begin:
+      uuid: 885e9071-9c03-4252-88a0-75c402e75c69
+      type: start
+      run_lane: main
+
+    check:
+      uuid: 0096dc71-2ad9-4e9f-8eae-ce0b7af35376
+      type: script
+      label: "Check the items"
+      script: |
+        cat > "$ARTALIZED_OUTPUT_FILE" <<'JSON'
+        {"rows": [
+          {"item": "flour", "note": "500 g, in stock", "decision": "keep", "comment": ""},
+          {"item": "butter", "note": "250 g, not in stock", "decision": "swap", "comment": ""},
+          {"item": "eggs", "note": "3, in stock", "decision": "keep", "comment": ""}
+        ]}
+        JSON
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        rows:
+          type: list
+      produces:
+        in_band: true
+        decision_form:
+          rows: rows
+          label: item
+          context: note
+          choice:
+            key: decision
+            choices: [keep, swap, drop]
+          text_fields: [comment]
+
+    gate:
+      uuid: c6f73ea4-1301-4ab5-b7c5-444e14289b20
+      type: review
+      label: "Review the items"
+      input:
+        subject: "${nodes.check.rows}"
+
+    apply:
+      uuid: 8202f75b-a7aa-44ef-a4e6-9dbd28aad425
+      type: script
+      label: "Apply the reviewed items"
+      script: 'echo "applied: $(cat)"'
+      input:
+        upstream_output: "${nodes.gate.output}"

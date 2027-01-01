@@ -1,0 +1,42 @@
+# Reference pack example — minimal `pipeline` (nested) node in isolation.
+#
+# Demonstrates the REQ-PIPELINE-010 nested-pipeline construct. The
+# `pipeline:` field names another pipeline by id; that pipeline is invoked
+# as a sub-run and its terminal state surfaces as this node's output.
+#
+# This example targets the `sub-validate` pipeline shipped under
+# `demo/pipelines/sub-validate.yaml`. Register both pipelines together so
+# the engine can resolve the sub-pipeline reference at runtime.
+#
+# The `inputs:` map here is the minimum the target requires: `sub-validate`
+# declares three parameters with no defaults, so the call site must bind all
+# three. See `example-subpipeline-io` for the full boundary construct —
+# the optional `{default: ...}` form and reading a declared return value.
+
+pipeline:
+  id: example-pipeline-nested
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a nested pipeline node.'
+  keywords:
+    - reference
+    - example
+    - nested pipeline
+    - subpipeline
+
+  nodes:
+    begin:
+      uuid: 62c51ac1-2339-4633-bd0b-55bba63ae24c
+      type: start
+      run_lane: main
+
+    sub:
+      uuid: d5b4b97f-6bad-4086-b997-956a43cd7146
+      type: pipeline
+      pipeline: sub-validate
+      input:
+        upstream_output: "${nodes.begin.output}"
+      inputs:
+        analysis: "reference nested invocation"
+        environment: "demo"
+        strictness: "normal"

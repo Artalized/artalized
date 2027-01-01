@@ -1,0 +1,53 @@
+# Reference pack example -- a per-node `working_directory:` on an agent node
+# (REQ-PIPELINE-126).
+#
+# An agent normally starts in the run's execution root. `working_directory:` is an input
+# expression resolved when the node starts: the agent starts in that directory instead,
+# so a flat unit works in a requirement's own checkout without a brief telling it where
+# to look. A path outside the workspace is refused before the node starts. A `pipeline`
+# node takes the same field: the agents of the pipeline it calls start in that directory
+# too.
+#
+# Topology:
+#
+#   [start:begin] --> [inspect]
+#
+# Behaviour: [inspect] starts in `${pipeline.checkout}` (the workspace root by
+# default) on the scripted mock binding, so no real LLM is needed.
+#
+# Nodes used:
+#   start, agent (inline prompt, `working_directory:`)
+
+pipeline:
+  id: example-working-directory
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a per-node working_directory.'
+  keywords:
+    - reference
+    - example
+    - working directory
+    - agent
+  binding_profile: mock
+
+  inputs:
+    checkout:
+      type: text
+      label: Checkout the agent works in
+      source: external
+      default: "."
+
+  nodes:
+    begin:
+      uuid: 1d2b740d-3258-4beb-8d45-b08bd7a8d57f
+      type: start
+      run_lane: main
+
+    inspect:
+      uuid: 4a5b9677-d7df-48bf-962a-4d86841c9eac
+      type: agent
+      prompt: "List the files at the top of the directory you started in."
+      working_directory: "${pipeline.checkout}"
+      result: true
+      input:
+        upstream_output: "${nodes.begin.output}"

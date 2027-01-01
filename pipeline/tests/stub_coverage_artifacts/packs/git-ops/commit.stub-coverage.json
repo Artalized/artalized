@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "check_preconditions=noop": {
+      "expected_terminals": [
+        "noop_end"
+      ],
+      "forced_node": "check_preconditions",
+      "forced_value": "noop"
+    },
+    "check_preconditions=proceed": {
+      "expected_terminals": [
+        "summarize"
+      ],
+      "forced_node": "check_preconditions",
+      "forced_value": "proceed"
+    }
+  },
+  "pipeline": "commit"
+}

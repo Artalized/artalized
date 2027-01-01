@@ -1,0 +1,12 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "default": {
+      "expected_terminals": [],
+      "forced_node": "",
+      "forced_value": ""
+    }
+  },
+  "pipeline": "example-start"
+}

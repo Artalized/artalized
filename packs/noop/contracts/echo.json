@@ -1,0 +1,8 @@
+{
+  "input": "raw_text",
+  "output": {
+    "echo_text": {
+      "type": "string"
+    }
+  }
+}

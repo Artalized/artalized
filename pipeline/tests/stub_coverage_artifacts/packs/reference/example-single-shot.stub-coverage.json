@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "judge=approved": {
+      "expected_terminals": [
+        "approved"
+      ],
+      "forced_node": "judge",
+      "forced_value": "approved"
+    },
+    "judge=rejected": {
+      "expected_terminals": [
+        "rejected"
+      ],
+      "forced_node": "judge",
+      "forced_value": "rejected"
+    }
+  },
+  "pipeline": "example-single-shot"
+}

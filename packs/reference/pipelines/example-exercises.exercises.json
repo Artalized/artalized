@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "urgent-request": {
+      "description": "An urgent request is routed to the escalate arm.",
+      "branch": "route=escalate",
+      "trigger_inputs": {"request": "urgent: the service is down"},
+      "workspace_snapshot": {
+        "recipe": {"commits": [{"message": "seed", "files": {"README.md": "reference exercise\n"}}]}
+      },
+      "checks": [
+        {"type": "run_status", "equals": "completed"},
+        {"type": "node_output_contains", "node": "escalate_handler", "text": "escalated"}
+      ]
+    },
+    "routine-request": {
+      "description": "A routine request is routed to the standard arm.",
+      "branch": "route=standard",
+      "trigger_inputs": {"request": "routine request"},
+      "workspace_snapshot": {
+        "recipe": {"commits": [{"message": "seed", "files": {"README.md": "reference exercise\n"}}]}
+      },
+      "checks": [
+        {"type": "run_status", "equals": "completed"},
+        {"type": "node_output_contains", "node": "standard_handler", "text": "standard"}
+      ]
+    },
+    "origin-stays-local": {
+      "mode": "snapshot-only",
+      "description": "A mode asserted through checks alone: the run leaves the snapshot's local origin intact.",
+      "trigger_inputs": {"request": "routine request"},
+      "workspace_snapshot": {
+        "recipe": {"commits": [{"message": "seed", "files": {"README.md": "reference exercise\n"}}]}
+      },
+      "checks": [
+        {"type": "run_status", "equals": "completed"},
+        {"type": "file_contains", "path": "README.md", "text": "reference exercise"},
+        {"type": "command", "run": "git remote get-url origin | grep -q origin.git", "expect_exit": 0}
+      ]
+    },
+    "prepared-git-identity": {
+      "mode": "prepared-snapshot",
+      "description": "State a recipe cannot describe, declared under `prepare`: the identity the scratch repository commits as, so the recipe's commits carry it.",
+      "trigger_inputs": {"request": "routine request"},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [{"message": "seed", "files": {"README.md": "reference exercise\n"}}],
+          "branches": {"feature": {"from": "master", "commits": [{"message": "feat: add a note", "files": {"note.txt": "a note\n"}}]}}
+        }
+      },
+      "prepare": {
+        "git_identity": {"name": "Exercise Author", "email": "exercise@example.invalid"}
+      },
+      "checks": [
+        {"type": "run_status", "equals": "completed"},
+        {"type": "command", "run": "test \"$(git log -1 --format=%ae feature)\" = exercise@example.invalid", "expect_exit": 0}
+      ]
+    }
+  }
+}

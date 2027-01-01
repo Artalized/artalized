@@ -1,0 +1,15 @@
+{
+  "name": "example-single-shot-judge",
+  "input": {
+    "summary": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "branch_key": {
+      "type": "string"
+    }
+  },
+  "description": "Single-shot agent_router contract for the reference pack: picks the 'approved' or 'rejected' branch from the summary.",
+  "tools": []
+}

@@ -1,0 +1,12 @@
+# Mock wiring for the example `example-batch` pipeline.
+#
+# The batch-mode node resolves to a scripted workflow under `mock-workflows/`
+# and runs on the `artalized-mock-agent` executable: no Message Batches job, no
+# credential, no wait, deterministic for demo and CI runs.
+
+binding:
+  pipeline: example-batch
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-batch-translate: mock:example-batch-translate

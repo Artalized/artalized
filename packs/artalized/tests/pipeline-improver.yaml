@@ -1,0 +1,24 @@
+# E2E scenario for the Pipeline Improver (REQ-PLATFORM-052).
+#
+# This harness (demo/run_tests.py) triggers over the server WS API with no
+# mechanism to answer the improver's own review gate or seed a fixture's
+# workspace snapshot mid-scenario, so it proves only registration and the
+# startup refusal path here: triggering with no `target_pipeline` at all
+# must fail `validate` (a script node) and the run must reach `failed`, not
+# hang or silently no-op. The full happy path (propose -> measure -> decide
+# -> report -> gate -> apply, both approved and rejected) is proven by the
+# mock-profile engine-subprocess integration test
+# `pipeline/tests/test_pipeline_improver_e2e.py`, which controls the
+# review-gate resolution directly against the isolated run's own state DB.
+name: Artalized — Pipeline Improver (validate refusal, no target)
+description: >
+  Triggers pipeline-improver under the mock profile with no target_pipeline
+  or fixture, and asserts the validate step refuses and the run fails.
+pipeline: artalized:pipelines/pipeline-improver.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_run_state:
+      state: failed
+      timeout_s: 30

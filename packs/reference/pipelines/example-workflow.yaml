@@ -1,0 +1,31 @@
+# Reference pack example — minimal `workflow` node in isolation.
+#
+# Demonstrates the LLM-backed agent node. The `contract:` field references
+# a named contract; the binding file resolves it to the concrete workflow
+# implementation (real or mock). `binding_profile: mock` keeps out-of-the-box
+# demo runs on the scripted mock workflow (no real LLM required).
+
+pipeline:
+  id: example-workflow
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a workflow node.'
+  keywords:
+    - reference
+    - example
+    - workflow
+    - node
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 7d74f441-a82c-4543-b6b2-8929e432d102
+      type: start
+      run_lane: main
+
+    analyse:
+      uuid: 8b577157-cb51-44ec-b3f2-e688fd440a1e
+      type: agent
+      contract: example-analyse
+      input:
+        text: "${nodes.begin.output}"

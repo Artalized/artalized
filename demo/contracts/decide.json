@@ -1,0 +1,11 @@
+{
+  "name": "decide",
+  "input": "review_decision",
+  "output": {
+    "branch_key": {
+      "type": "string"
+    }
+  },
+  "description": "Agent-router contract: routes an upstream review to one of two branches ('approved' or 'rejected').",
+  "tools": []
+}

@@ -1,0 +1,14 @@
+{
+  "name": "analyse",
+  "input": "text",
+  "output": {
+    "analysis_report": {
+      "type": "string"
+    }
+  },
+  "description": "Analyses input text and produces a structured report.",
+  "tools": [
+    "write_draft",
+    "write_output"
+  ]
+}

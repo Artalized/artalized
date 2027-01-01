@@ -1,0 +1,11 @@
+# Mock wiring for the example `example-pipeline-base-session` pipeline.
+#
+# `base` uses the shared `example-analyse` contract; used for deterministic
+# demo and CI runs that do not require a real LLM.
+
+binding:
+  pipeline: example-pipeline-base-session
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

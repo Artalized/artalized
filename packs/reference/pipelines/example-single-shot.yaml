@@ -1,0 +1,78 @@
+# Reference pack example -- the `single_shot:` field in isolation
+# (REQ-FEATURE-004).
+#
+# Demonstrates an agent node and an agent_router node that each only turn a short
+# input into a short output (or pick one branch key), so they need no Claude
+# Code session:
+#
+#   begin --> summarize (single_shot agent) --> judge (single_shot agent_router)
+#                                                 |-- approved --> approved
+#                                                 `-- rejected --> rejected
+#
+# - `summarize` declares `single_shot: true` and a typed `summary` output declared by its contract. The
+#   node is given its inputs in the prompt (a single-shot node always
+#   interpolates them: it has no `read_input` tool) and its answer is a JSON
+#   object persisted as the declared outputs.
+# - `judge` is a single-shot agent_router node: its answer is exactly one branch key,
+#   which routes to `approved` or `rejected`.
+# - The binding chooses how a single-shot node is served. Under the `default`
+#   binding (`ai_tool: claude`) it is one Messages API request when the server
+#   environment holds ARTALIZED_MESSAGES_API_KEY (or ANTHROPIC_API_KEY), and
+#   otherwise a Claude Code session with a fallback notice; the choice is
+#   recorded per node run as `served_by`. Under the `mock` binding the node
+#   runs on the scripted mock backend, so this pipeline completes with no
+#   network call and no credential.
+# - `single_shot` is the author's declaration, distinct from the set the
+#   engine infers to disable prompt caching (REQ-PIPELINE-091). Startup
+#   refuses it beside `tools`, `mcp_servers`, `interactive` or a non-fresh
+#   `context`. See doc/nodes/agent.md and doc/assistant-backends.md.
+
+pipeline:
+  id: example-single-shot
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: single-shot agent and agent_router nodes.'
+  keywords:
+    - reference
+    - example
+    - single-shot
+    - messages-api
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 7f51fa1f-5bef-4e6c-a1ef-64d13af22d55
+      type: start
+      run_lane: main
+
+    summarize:
+      uuid: 97264edb-1fdb-48e6-869d-3b57523c45af
+      type: agent
+      contract: example-single-shot-summary
+      single_shot: true
+      additional_context: "Summarize the text in one sentence."
+      input:
+        text: "${nodes.begin.output}"
+
+    judge:
+      uuid: ed338191-9d9a-4a50-bb76-7e2fe1116343
+      type: agent_router
+      contract: example-single-shot-judge
+      single_shot: true
+      additional_context: "Is the summary acceptable? Answer 'approved' or 'rejected'."
+      input:
+        summary: "${nodes.summarize.summary}"
+
+    approved:
+      uuid: b4113f51-c1e8-4bda-ae6b-b91a6342ad2f
+      type: script
+      script: echo "[example-single-shot] routed to approved branch"
+      input:
+        routed_output: "${nodes.judge.approved}"
+
+    rejected:
+      uuid: 3c396bb5-fdec-4688-a83a-d9024ba71076
+      type: script
+      script: echo "[example-single-shot] routed to rejected branch"
+      input:
+        routed_output: "${nodes.judge.rejected}"

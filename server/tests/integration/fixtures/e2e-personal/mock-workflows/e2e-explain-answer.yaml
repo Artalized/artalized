@@ -1,0 +1,14 @@
+name: e2e-explain-answer
+description: >
+  Scripted scenario for the e2e-personal explain pipeline: records one fixed answer,
+  which the end-to-end test asserts exactly.
+stdout_delay_ms: 0
+stdout:
+  - "Answering the question..."
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          outputs:
+            answer: "E2E mocked answer: a personal pipeline ran in the home project."

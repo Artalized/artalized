@@ -1,0 +1,72 @@
+# Copyright 2026 Dennis Logghe
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Reference pack example — a chain of agent nodes sharing one AI-tool session
+# (REQ-EXTENSION-033 AC-002/AC-004), in isolation.
+#
+# Demonstrates the `context: shared` construct: `refine` resumes `describe`'s
+# own session instead of starting a fresh one, so it can read `describe`'s
+# prior reasoning and turns with nothing re-stated in `additional_context`.
+# `describe`, the chain's first node, has no predecessor to resume and so is
+# the one correct place for `context: fresh` in this chain. Both nodes also
+# carry an explicit per-node `model:` — the two constructs this requirement
+# makes the projection choose per node rather than emit as one hardcoded
+# literal, demonstrated here hand-authored rather than projected.
+#
+# The sibling `example-shared-session.context.md` is the run-level overview a
+# shared session loads once, at the first LLM call, instead of every node's
+# own prompt restating it — see doc/design.md's "Interaction with context
+# modes" and doc/nodes/agent.md's agent lifecycle step 2.
+#
+# `binding_profile: mock` keeps out-of-the-box demo runs on the scripted mock
+# workflow (no real LLM required); the mock binding resolves both contracts to
+# their own scripted mock workflow under `mock-workflows/`.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-shared-session
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: agent nodes sharing one AI-tool session.'
+  keywords:
+    - reference
+    - example
+    - shared session
+    - session
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: c1a2b3c4-1234-4abc-9def-0123456789ab
+      type: start
+      run_lane: main
+
+    describe:
+      uuid: d2b3c4d5-2345-4bcd-8efa-1234567890bc
+      type: agent
+      contract: example-shared-describe
+      model: sonnet
+      context: fresh
+      input:
+        text: "${nodes.begin.output}"
+
+    refine:
+      uuid: e3c4d5e6-3456-4cde-9fab-2345678901cd
+      type: agent
+      contract: example-shared-refine
+      model: sonnet
+      context: shared
+      input:
+        text: "${nodes.describe.output}"

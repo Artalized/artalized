@@ -1,0 +1,9 @@
+# Production wiring for the `run-auditor` pipeline (REQ-PIPELINE-107): the audit agent runs on
+# the real `claude` ai_tool from its co-located node bundle under `packs/artalized/nodes/`.
+
+binding:
+  pipeline: run-auditor
+  profile: default
+  ai_tool: claude
+  resolve:
+    run-auditor-verdict: artalized:run-auditor

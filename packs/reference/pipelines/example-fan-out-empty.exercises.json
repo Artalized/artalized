@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "empty-list-runs-zero-branches": {
+      "mode": "snapshot-only",
+      "description": "The producer prints an empty list: the fan-out runs zero branches and the merge and the report after it still run.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {
+              "message": "seed",
+              "files": {
+                "README.md": "reference exercise\n"
+              }
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "type": "run_status",
+          "equals": "completed"
+        },
+        {
+          "type": "node_output_contains",
+          "node": "report",
+          "text": "ran after a fan-out of zero branches"
+        }
+      ]
+    }
+  }
+}

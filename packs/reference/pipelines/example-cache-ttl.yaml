@@ -1,0 +1,90 @@
+# Reference pack example — the `cache_ttl:` field in isolation
+# (REQ-PIPELINE-088).
+#
+# Demonstrates deliberate prompt-cache TTL selection for a `shared`- and a
+# `fork`-context agent node, instead of silently inheriting whichever ambient
+# auth-mode default happens to apply to that session's CLI bucket:
+#
+#   begin --> base --> continued (shared, overrides to 1h)
+#                   \-> branched (fork, inherits the pipeline-level 5m default)
+#                   \-> plain    (shared, declares no cache_ttl at all)
+#
+# - The pipeline-level `cache_ttl: 5m` declares a default every AI-invoking
+#   node inherits unless it overrides its own.
+# - `continued` names its own `cache_ttl: 1h`, which wins over the
+#   pipeline-level default -- this is the override path (AC-001).
+# - `branched` declares no `cache_ttl` of its own, so the pipeline-level `5m`
+#   default applies. Being a `fork` node, the resolved TTL is injected as
+#   `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL` instead of the main-conversation
+#   variable `continued` and `plain` get (AC-002).
+# - `plain` is a second `shared` node that also takes the pipeline-level
+#   default, showing the same main-conversation variable applied without any
+#   node-level override.
+#
+# - A pipeline with no `cache_ttl` at all inherits the engine-wide default
+#   (`ARTALIZED_DEFAULT_CACHE_TTL`, built-in `5m`, REQ-EXTENSION-049); the
+#   pipeline-level value above still wins over it.
+#
+# Scope under `binding_profile: mock`: the mock agent CLI takes no cache-TTL
+# flag or env var, so running this pipeline on the mock binding exercises the
+# `cache_ttl` declaration and its startup validation (an invalid value is
+# refused before any node runs) but does NOT prove a real claude subprocess
+# actually received the env var -- that is covered by
+# `pipeline/tests/test_cache_ttl.py`'s direct unit tests against the runner's
+# env-injection helper. See doc/nodes/agent.md's "Where `cache_ttl` is
+# honored" section for the full env-var mapping.
+
+pipeline:
+  id: example-cache-ttl
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the cache_ttl field.'
+  keywords:
+    - reference
+    - example
+    - cache
+    - ttl
+  binding_profile: mock
+  cache_ttl: 5m
+
+  nodes:
+    begin:
+      uuid: 741193ee-402d-4f4a-a2c2-25a1ffabbe47
+      type: start
+      run_lane: main
+
+    base:
+      uuid: 40f5ba7d-e4eb-4bfd-8f2d-c30924fc6a17
+      type: agent
+      contract: example-analyse
+      input:
+        text: "${nodes.begin.output}"
+
+    continued:
+      uuid: f50fdc3f-a122-4fda-9380-e699286bade2
+      type: agent
+      contract: example-analyse
+      context: shared
+      base_session: base
+      cache_ttl: 1h
+      input:
+        text: "${nodes.base.output}"
+
+    branched:
+      uuid: 313d9646-1810-46a1-86ba-b3d378532de2
+      type: agent
+      contract: example-analyse
+      context: fork
+      base_session: base
+      result: true
+      input:
+        text: "${nodes.base.output}"
+
+    plain:
+      uuid: 2a29ec78-be27-4e6e-a9d7-72d9e9e9a8ae
+      type: agent
+      contract: example-analyse
+      context: shared
+      # base_session omitted -> `predecessor`: continues `continued`'s session.
+      input:
+        text: "${nodes.continued.output}"

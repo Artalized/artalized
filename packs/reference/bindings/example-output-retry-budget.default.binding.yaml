@@ -1,0 +1,13 @@
+# Production wiring for the example `example-output-retry-budget` pipeline.
+#
+# Maps the agent node's `example-select-identifiers` contract to a real workflow
+# under `acme:<name>` and selects the `claude` tool. The real workflow file
+# is not shipped by the reference pack; the demo drives the pipeline via the
+# `mock` profile.
+
+binding:
+  pipeline: example-output-retry-budget
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-select-identifiers: acme:example-select-identifiers

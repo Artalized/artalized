@@ -1,0 +1,134 @@
+# Demo pipeline -- flat orchestration without twins (REQ-PIPELINE-126).
+#
+# End-to-end scenario for the engine behaviours the flat breakdown pipelines used to
+# work around: an empty dynamic fan-out is zero branches, a script routes on its exit
+# code and returns typed outputs in one node, a gate takes its declared outcome when
+# the run is non-interactive, and a node ends the run with a status and a message, either
+# whatever its outcome or only on one of its own outcomes (a conditional `ends_run`).
+#
+# Topology:
+#
+#   [main] --> [list_items] --> [regions: dynamic fan-out] --> [sync: merge]
+#                                                                 |
+#   [verify] --needs_work--> [on_needs_work] --> [confirm: gate] --> [finish: ends_run]
+#               +--passed------> [on_passed]
+#
+# Behaviour (scripted, no LLM involved):
+#   1. [list_items]    -- prints an empty list; [regions] runs zero branches and
+#                         [sync] still completes (no count gate, no skipped twin).
+#   2. [verify]        -- demo/scripts/flat_orchestration_verify.py exits 3 and writes
+#                         typed outputs `count` and `summary`; the exit code routes to
+#                         [on_needs_work], which reads both typed values.
+#   3. [confirm]       -- a gate asking "Proceed?". Interactive: it asks you.
+#                         `artalized run flat-orchestration --non-interactive`: it takes
+#                         its declared outcome (`decision: auto`) with no prompt.
+#                         [confirm] also declares a conditional `ends_run` (REQ-PIPELINE-127):
+#                         answering "no" ends the run `halted` right there; any other answer
+#                         (and the non-interactive `auto`) continues to [finish].
+#   4. [finish]        -- ends the run `completed` with a message naming the decision.
+#                         The run record carries the message; the CLI and the run
+#                         monitor header show it.
+
+pipeline:
+  id: flat-orchestration
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: cfdac72c-a443-40a5-af4c-3d37153dfd6a
+      type: start
+      run_lane: main
+
+    list_items:
+      uuid: be21f3af-2c14-4fb1-8fbd-c08fb2d588ce
+      type: script
+      script: "true"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    regions:
+      uuid: 9da9c702-65fa-449d-b072-51d2824e483e
+      type: fan-out
+      dynamic: true
+      policy: fail_fast
+      input:
+        upstream_output: "${nodes.list_items.output}"
+
+    sync:
+      uuid: 220ceff7-3a56-4791-8a0d-e24e0076e05b
+      type: merge
+      input:
+        upstream_output: "${nodes.regions.output}"
+
+    verify:
+      uuid: 71dec670-c169-4e35-bff4-1f344f47d877
+      type: script
+      script: demo/scripts/flat_orchestration_verify.py
+      input:
+        upstream_output: "${nodes.sync.output}"
+      outputs:
+        mode: return_code
+        map:
+          "0": passed
+          "3": needs_work
+        count:
+          type: number
+        summary:
+          type: string
+
+    on_passed:
+      uuid: c75cd665-bf56-4ea6-bc6b-b0c942fb90fe
+      type: script
+      script: echo "[flat-orchestration] passed"
+      input:
+        route: "${nodes.verify.passed}"
+
+    on_needs_work:
+      uuid: 5972c23d-be8f-4f7b-a584-23c4ff527f44
+      type: script
+      script: echo "[flat-orchestration] needs work -- $ARTALIZED_INPUT_count item(s) -- $ARTALIZED_INPUT_summary"
+      outputs:
+        report: stdout
+      input:
+        route: "${nodes.verify.needs_work}"
+        count: "${nodes.verify.count}"
+        summary: "${nodes.verify.summary}"
+
+    confirm:
+      uuid: f645084f-21c5-4635-a22f-38b80c951e8b
+      type: script
+      interactive: true
+      label: Proceed?
+      script: |
+        printf '{"prompt": "Proceed?", "type": "choice", "choices": ["yes", "no"]}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        answer="$(python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])")"
+        printf '{"decision": "%s"}' "$answer" > "$ARTALIZED_OUTPUT_FILE"
+      input:
+        report: "${nodes.on_needs_work.report}"
+      outputs:
+        decision:
+          type: string
+      non_interactive:
+        outputs:
+          decision: auto
+      # REQ-PIPELINE-127: a conditional ending -- the gate ends the run only when its own
+      # typed output says "no"; any other answer (and the non-interactive `auto`) routes on.
+      ends_run:
+        status: halted
+        message: "flat orchestration stopped: Proceed? was answered no"
+        when:
+          output: decision
+          equals: "no"
+
+    finish:
+      uuid: a3bfac96-4c28-4b72-bb53-a81bfc0c0fe9
+      type: script
+      script: echo "[flat-orchestration] finish"
+      result: true
+      input:
+        decision: "${nodes.confirm.decision}"
+      ends_run:
+        status: completed
+        message: "flat orchestration finished with decision ${nodes.confirm.decision}"

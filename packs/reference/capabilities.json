@@ -1,0 +1,25 @@
+{
+  "capabilities": [
+    {
+      "name": "branch-graph",
+      "kind": "query",
+      "description": "Return the workspace's local git branches and their tips. Demonstrates a request/response pack capability served through pack.query.",
+      "handler": {
+        "type": "script",
+        "path": "scripts/branch-graph.py"
+      }
+    },
+    {
+      "name": "branch-graph-live",
+      "kind": "subscribe",
+      "description": "Stream the workspace's branch graph, refreshed whenever its git refs change. Demonstrates a watch-driven pack capability served through pack.subscribe.",
+      "handler": {
+        "type": "script",
+        "path": "scripts/branch-graph.py"
+      },
+      "watch": {
+        "type": "git.refs"
+      }
+    }
+  ]
+}

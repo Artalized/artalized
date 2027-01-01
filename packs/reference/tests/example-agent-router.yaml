@@ -1,0 +1,33 @@
+# E2E scenario for the reference `agent_router` construct (example-agent-router).
+#
+# Defining construct: the conditional-branching primitive. Under the `mock`
+# binding profile the `example-gate` contract resolves to its scripted mock
+# workflow, which routes to the `approved` branch. Asserts the agent_router node
+# routes to the expected branch: the `approved` consumer runs, the `rejected`
+# consumer never starts, and the run completes (AC-002).
+name: Reference — agent_router node
+description: >
+  Triggers example-agent-router under the mock profile and asserts the agent_router node
+  routes to the `approved` branch (approved consumer completes, rejected
+  consumer is never started), and the run completes.
+pipeline: reference:pipelines/example-agent-router.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: gate
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: approved
+      state: completed
+      timeout_s: 30
+
+  - assert_state:
+      node: rejected
+      state: not_started
+
+  - wait_run_state:
+      state: completed

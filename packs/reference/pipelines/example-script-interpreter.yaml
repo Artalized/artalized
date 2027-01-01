@@ -1,0 +1,31 @@
+# Reference pack example -- `interpreter: platform` on a `script` node, in isolation.
+#
+# The script imports `artalized_pipeline`. Its shebang says `python3`, which on an
+# installed platform is an interpreter that cannot import it, so the node declares
+# `interpreter: platform` and the engine runs the file under its own interpreter.
+# Without that line, pipeline startup refuses the pipeline on such a host.
+
+pipeline:
+  id: example-script-interpreter
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a script node that runs under the platform interpreter.'
+  keywords:
+    - reference
+    - example
+    - script
+    - interpreter
+
+  nodes:
+    begin:
+      uuid: 5b0d3f3e-8c4a-4f55-9a53-0d1b7b9f6a21
+      type: start
+      run_lane: main
+
+    report:
+      uuid: e1a7c2b4-3f0e-4c6d-9b8a-7c2d5f1e0a93
+      type: script
+      script: reference:scripts/example_platform_interpreter.py
+      interpreter: platform
+      input:
+        upstream_output: "${nodes.begin.output}"

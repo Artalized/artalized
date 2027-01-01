@@ -1,0 +1,68 @@
+# Reference pack example — a `pipeline` node handing its own base session
+# down across the nested-run boundary (REQ-PIPELINE-079).
+#
+# Demonstrates the cross-boundary extension of REQ-PIPELINE-078's
+# `base_session:` field: a `pipeline` node may name an upstream ancestor in
+# THIS pipeline whose session is handed to the sub-run, and the callee
+# receives it as a pipeline-level input of a distinct kind
+# (`type: session, source: caller`) rather than an ordinary node reference.
+#
+#   begin --> base --> sub (pipeline: example-pipeline-base-session-callee)
+#                        |
+#                  base_session: base
+#
+# `base` starts a fresh agent session. `sub` names `base` directly via
+# `base_session`, so the callee's own shared-context node resumes `base`'s
+# session rather than starting one of its own.
+#
+# This example targets `example-pipeline-base-session-callee`, shipped under
+# `demo/pipelines/example-pipeline-base-session-callee.yaml` — not under this
+# pack's own `pipelines/` directory. A `pipeline:` node reference only
+# resolves against the workspace's `.artalized/pipelines/`, never a sibling
+# pack's own pipeline directory (the same reason `example-pipeline-nested`
+# targets `sub-validate` rather than a second reference-pack file). Register
+# both pipelines together so the engine can resolve the sub-pipeline
+# reference at runtime.
+#
+# Scope of this demonstration under `binding_profile: mock`: the mock agent
+# CLI (`mock/artalized_mock/main.py`) has no session concept at all and
+# accepts no `--resume` flag. Running this pipeline on the mock binding
+# exercises the cross-boundary declaration and its startup validation (an
+# unpaired caller `base_session` or callee `session` input is refused before
+# any node runs), but it does NOT prove that the callee's resumed transcript
+# actually carries `base`'s context forward — that requires a real-AI-tool
+# run. See doc/nodes/pipeline.md's Gotchas section and doc/demo.md for the
+# same caveat stated for a reader who has not opened this file's YAML.
+
+pipeline:
+  id: example-pipeline-base-session
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: handing a base session to a nested pipeline.'
+  keywords:
+    - reference
+    - example
+    - base session
+    - nested pipeline
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 276c550d-4ebd-4aa1-ba00-81dada32d3ae
+      type: start
+      run_lane: main
+
+    base:
+      uuid: e4be0b4c-5db1-4d94-8737-b608148b9b7f
+      type: agent
+      contract: example-analyse
+      input:
+        text: "${nodes.begin.output}"
+
+    sub:
+      uuid: 5e3a5d28-a2e1-4136-be1a-38485f3e0c8a
+      type: pipeline
+      pipeline: example-pipeline-base-session-callee
+      base_session: base
+      input:
+        upstream_output: "${nodes.base.output}"

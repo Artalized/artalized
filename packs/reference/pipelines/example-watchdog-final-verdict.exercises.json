@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "final-verdict-ends-the-recovery-after-one-attempt": {
+      "mode": "snapshot-only",
+      "description": "A failing script node under a watchdog with max_attempts 2 whose repair pipeline returns the final verdict: exactly one repair attempt is made and the run fails terminally.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {
+              "message": "seed",
+              "files": {
+                "README.md": "reference exercise\n"
+              }
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "type": "run_status",
+          "equals": "failed"
+        },
+        {
+          "type": "command",
+          "run": "test \"$(cat .artalized/runs/*/repair/*/attempts.log | wc -l)\" -eq 1",
+          "expect_exit": 0
+        }
+      ],
+      "binding_profile": "mock"
+    }
+  }
+}

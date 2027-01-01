@@ -1,0 +1,15 @@
+# Production wiring for the example `example-fan-out-interior-agent` pipeline.
+#
+# Maps the interior agent node's `example-analyse` contract to a real workflow
+# implementation under `acme:<name>`, reusing the same contract as
+# `example-workflow`. The real workflow file is not shipped by the reference
+# pack; this binding exists so a target deployment with the `acme` pack
+# installed can drive the pipeline through `claude` end-to-end. The demo
+# drives it via the `mock` profile.
+
+binding:
+  pipeline: example-fan-out-interior-agent
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-analyse: acme:example-analyse

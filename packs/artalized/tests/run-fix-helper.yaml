@@ -1,0 +1,23 @@
+# E2E scenario for the Run Fix Helper (REQ-PLATFORM-083).
+#
+# The demo harness cannot answer the review gate, so this proves registration and the
+# refusal path only: triggering with a failure context file that does not exist must fail
+# `stage` and the run must reach `failed`. The proposal, approval, edit, stale-target and
+# follow-up behaviour are proven by `server/tests/test_run_fix_helper_pack.py` and
+# `server/tests/test_run_fix_helper_followup.py`.
+name: Artalized — Run Fix Helper (stage refusal, missing context)
+description: >
+  Triggers run-fix-helper under the mock profile with a context file that does not exist
+  and asserts stage refuses and the run fails.
+pipeline: artalized:pipelines/run-fix-helper.yaml
+agent: mock
+steps:
+  - trigger:
+      inputs:
+        failure_context_file: ".artalized/run-fix/absent.context.json"
+        failed_run_id: "absent"
+        node_id: "build"
+
+  - wait_run_state:
+      state: failed
+      timeout_s: 30

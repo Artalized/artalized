@@ -1,0 +1,11 @@
+# Mock binding for the reference `example-final-message-outputs` pipeline.
+#
+# Maps both contracts to their scripted mock workflows.
+
+binding:
+  pipeline: example-final-message-outputs
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-final-message-summary: mock:example-final-message-summary
+    example-write-output-summary: mock:example-write-output-summary

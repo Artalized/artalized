@@ -1,0 +1,18 @@
+# Mock wiring for the example `example-agent-thinking` pipeline.
+#
+# Maps the `example-thinking-reason` contract to its scripted mock workflow and
+# selects the `artalized-mock-agent` executable. `streaming: true` selects the
+# engine's incremental-chunk path and `thinking_budget_tokens` declares the
+# extended-thinking construct; the mock agent's multi-line output — including the
+# `[thinking] `-marked reasoning lines — is split into ordered chunks that are
+# emitted live and persisted for replay, so a deterministic demo/CI run exercises
+# the thinking-segment rendering without a real LLM.
+
+binding:
+  pipeline: example-agent-thinking
+  profile: mock
+  ai_tool: artalized-mock-agent
+  streaming: true
+  thinking_budget_tokens: 8000
+  resolve:
+    example-thinking-reason: mock:example-thinking-reason

@@ -1,0 +1,126 @@
+# Reference pack example — a choice projected as branches, with the `required` edge
+# (REQ-EXTENSION-148).
+#
+# Demonstrates the extension of the deterministic edge condition (REQ-EXTENSION-026) a
+# generated pipeline needs to project a choice: the condition of an arm is declared ONCE, on
+# the arm's first node, and every later node of the arm reads its predecessor through an
+# `input:` entry with `required: true`. A required edge makes its node follow the producer's own
+# state -- a producer that was skipped skips the node -- even when the node also reads a value
+# from a live node before the choice (here `context`). Without `required`, that second read keeps
+# the node live and it runs although its arm was not taken.
+#
+# The node after the choice (`join`) is ordered after the last node of each arm. It runs once,
+# after the taken arm completes, because a skipped producer counts as visited.
+#
+# Topology:
+#
+#   [begin] --> [context] --> [select] --+--> [left_first (edge condition)] --> [left_second (required)] --+
+#                  |                      |                                                                  +--> [join]
+#                  |                      +--> [right_first (edge condition)] --> [right_second (required)] -+
+#                  +----------------------(left_second and right_second also read [context])
+#
+# Behaviour:
+#   1. [begin]         -- manual trigger entry point
+#   2. [context]       -- publishes a value read by the second node of each arm
+#   3. [select]        -- declares typed output `arm`, scripted to "right"
+#   4. [left_first]    -- carries `nodes.select.arm == 'left'`; false, so it is skipped
+#   5. [left_second]   -- `required` edge from [left_first] plus a read of [context]; skipped
+#                         with its arm although [context] is live
+#   6. [right_first]   -- carries `nodes.select.arm == 'right'`; true, so it runs
+#   7. [right_second]  -- `required` edge from [right_first]; runs
+#   8. [join]          -- ordered after both arms; runs once, after [right_second]
+#
+# Nodes used:
+#   start   -- manual trigger entry point
+#   script  -- deterministic steps; the arm nodes carry the edge condition and the required edge
+
+pipeline:
+  id: example-required-edge
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a required edge skips the rest of an untaken arm.'
+  keywords:
+    - reference
+    - example
+    - edge
+    - condition
+    - required
+    - choice
+
+  nodes:
+    begin:
+      uuid: 6d2a8f4c-1b7e-4c93-a5d0-3e9b7c1f8a24
+      type: start
+      run_lane: main
+
+    context:
+      uuid: 0b9c5e7a-4d3f-4e1a-8c26-9a7d3b5f1e68
+      type: script
+      script: echo shared-context
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    select:
+      uuid: c4e8a1d6-7f2b-4b95-9d3a-2c6f8e0b4a17
+      type: script
+      script: echo right
+      outputs:
+        arm: "stdout"
+      input:
+        upstream_output: "${nodes.context.output}"
+
+    left_first:
+      uuid: 8a3f7c2e-5d9b-4a61-b8e4-1f0c6d2a9b73
+      type: script
+      script: echo "[example-required-edge] left_first -- never runs against this run's output"
+      outputs:
+        output: "stdout"
+      input:
+        arm:
+          from: "${nodes.select.arm}"
+          when: "nodes.select.arm == 'left'"
+
+    left_second:
+      uuid: 2e6b9d4f-8c1a-4f37-a2d5-7b3e1c8f0a96
+      type: script
+      script: echo "[example-required-edge] left_second -- skipped with its arm"
+      outputs:
+        output: "stdout"
+      input:
+        previous:
+          from: "${nodes.left_first.output}"
+          required: true
+        context: "${nodes.context.output}"
+
+    right_first:
+      uuid: f1d5a8b3-2c7e-4d09-8e6b-5a9c3f7d1b42
+      type: script
+      script: echo "[example-required-edge] right_first -- the taken arm"
+      outputs:
+        output: "stdout"
+      input:
+        arm:
+          from: "${nodes.select.arm}"
+          when: "nodes.select.arm == 'right'"
+
+    right_second:
+      uuid: 5c9e2a7d-3b8f-4e14-9a1c-6d0b4f8e2a35
+      type: script
+      script: echo "[example-required-edge] right_second -- follows right_first"
+      outputs:
+        output: "stdout"
+      input:
+        previous:
+          from: "${nodes.right_first.output}"
+          required: true
+        context: "${nodes.context.output}"
+
+    join:
+      uuid: 9b4d1f6a-0e5c-4a82-b7f3-8c2a6e9d5b01
+      type: script
+      script: echo "[example-required-edge] join -- runs once, after the taken arm"
+      input:
+        after_left: "${nodes.left_second.output}"
+        after_right: "${nodes.right_second.output}"

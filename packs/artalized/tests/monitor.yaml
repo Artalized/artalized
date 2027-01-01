@@ -1,0 +1,33 @@
+# E2E scenario for the Autonomous Pipeline Monitor pipeline (REQ-PLATFORM-030).
+#
+# Proves the pipeline itself -- node graph, contract, mock binding, mock
+# workflow -- registers, triggers, and completes correctly under the mock
+# profile. This harness has no mechanism to trigger a second (target)
+# pipeline and thread its run_id into this one's `target_run_id` input, so
+# it exercises the "no target_run_id supplied" defensive path rather than
+# genuine cross-run monitoring. The monitor-specific tools
+# (list_target_run_node_outputs, propose_or_apply_node_amendment) are
+# exercised directly in server/tests/test_mcp.py; a real two-pipeline
+# concurrent-monitoring run is demonstrated end-to-end by
+# demo/scripts/monitor-demo.py.
+name: Artalized — Autonomous Pipeline Monitor (no target supplied)
+description: >
+  Triggers autonomous-pipeline-monitor under the mock profile with no
+  target_run_id, and asserts the observe node completes reporting nothing to
+  observe, and the run completes.
+pipeline: artalized:pipelines/monitor.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: observe
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: observe
+      contains: "Observing target run"
+
+  - wait_run_state:
+      state: completed

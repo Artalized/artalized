@@ -1,0 +1,77 @@
+# Artalized native prefab — pipeline optimization assistant.
+#
+# The agent's brief is authored by *this* repository under `packs/artalized/sources/`,
+# mirroring `artalized-pipeline-generator.yaml`'s reasoning for the same placement. As a
+# self-contained node bundle it runs wherever the pack is installed, with no framework
+# deployment involved at all.
+#
+# Non-interactive: unlike the generator, the optimizer takes a single input (the path to
+# the pipeline YAML to analyze) and runs to completion in one turn. The path is a declared
+# external input, because a `start` node produces no output: a trigger carries the path only
+# through `inputs:`, and both nodes below read it as `${pipeline.pipeline_path}`.
+#
+# `check_efficiency` runs the engine's deterministic handbook check ahead of the agent
+# (REQ-PIPELINE-114), as a script node because one deterministic command is not an agent step
+# (doc/pipeline-authoring.md#deterministic-cli-step). Its findings reach `optimize` as additional
+# context, so the computable rules are applied once, before the agent spends tokens, and the agent
+# spends judgment only on the rules the check cannot compute. The command exits 1 when it reports
+# an error-level finding, which is a result and not a failure; exit 2 (unreadable pipeline) fails
+# the node. The command prints the findings with `--format json-line`, the whole list on one line,
+# because `outputs.output: stdout` keeps only the last non-empty stdout line and the indented
+# `--format json` form would reach `optimize` as its closing bracket.
+
+pipeline:
+  id: artalized-pipeline-optimizer
+  pack: artalized/artalized
+  user_invocable: true
+  description: Analyze an existing pipeline and emit an optimized copy with a rationale for each change.
+  keywords:
+    - optimize pipeline
+    - improve pipeline
+    - pipeline efficiency
+    - pipeline optimizer
+
+  inputs:
+    pipeline_path:
+      type: text
+      label: "Path of the pipeline YAML to analyze"
+      source: external
+      # No sensible default names a pipeline; an empty string is the "nothing to analyze"
+      # sentinel, which `check-efficiency` refuses with exit 2 and a readable message.
+      default: ""
+
+  nodes:
+    begin:
+      uuid: 2f6d6f2e-2a2b-4e2a-9c1c-3a9c7c4d9a41
+      type: start
+      run_lane: main
+
+    check_efficiency:
+      uuid: 3e8b1c47-9a52-4f60-b7d3-c1a94e05f28b
+      type: script
+      label: "Check the handbook's computable rules"
+      command: 'artalized-engine check-efficiency "$PIPELINE_PATH" --format json-line || [ $? -eq 1 ]'
+      capabilities:
+        executables:
+          - artalized-engine
+      input:
+        pipeline_path: "${pipeline.pipeline_path}"
+      outputs:
+        output: stdout
+
+    optimize:
+      uuid: 6b0a8f7d-4c9e-4d2e-8c3a-5f6b0d1e2c9a
+      type: agent
+      interactive: false
+      contract: artalized-pipeline-optimizer
+      label: "Optimize pipeline"
+      # The deliverable is two files written beside the source, and the pack handbook is read by
+      # its absolute path, so the node needs exactly these tools: `Write` for the files, `Read` for
+      # the pipeline and the handbook, `Bash` to resolve `$ARTALIZED_PACK_ROOT`. A declared set is
+      # pre-allowed (doc/nodes/agent.md); an undeclared node cannot write at all in a non-interactive
+      # run, and the declaration also keeps the skill and agent listings out of the session
+      # (doc/pipeline-authoring.md#built-in-tool-set).
+      tools: [Read, Write, Bash]
+      additional_context: "Findings of the deterministic efficiency check, as JSON: ${nodes.check_efficiency.output}"
+      input:
+        text: "${pipeline.pipeline_path}"

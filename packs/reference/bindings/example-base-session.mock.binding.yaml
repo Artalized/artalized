@@ -1,0 +1,15 @@
+# Mock wiring for the example `example-base-session` pipeline.
+#
+# All three agent nodes (base, sibling, downstream) share the same
+# `example-analyse` contract, so one resolve entry covers all of them. Used
+# for deterministic demo and CI runs that do not require a real LLM — and,
+# for this pipeline in particular, the only binding that can run it at all:
+# the mock agent CLI has no `--resume` flag, so it never demonstrates an
+# actual resumed transcript (see the pipeline's own header comment).
+
+binding:
+  pipeline: example-base-session
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

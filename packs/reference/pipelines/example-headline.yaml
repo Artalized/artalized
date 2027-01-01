@@ -1,0 +1,53 @@
+# Reference pack example — the node `headline` progress channel in isolation.
+#
+# Demonstrates both headline emission paths, which produce identical rows on
+# the wire (a `headline`-stream chunk on the node output chunk channel):
+#   1. Declarative — the `headline:` field on `announce`, interpolated like
+#      `input:` values and emitted when the node starts.
+#   2. Runtime — the `steps` script appends lines to the file the engine
+#      exposes via $ARTALIZED_HEADLINE_FILE while it runs.
+# `artalized run` renders each headline as a per-node progress line using the
+# node's display label; transcripts (UI node threads) ignore them.
+
+pipeline:
+  id: example-headline
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the node headline progress channel.'
+  keywords:
+    - reference
+    - example
+    - headline
+    - progress
+
+  variables:
+    target: reference-demo
+
+  nodes:
+    begin:
+      uuid: 37ad09bc-238f-4728-a023-69dffe15f5b8
+      type: start
+      run_lane: main
+
+    announce:
+      uuid: 5397780c-af9e-4505-a03d-10d883d9ccc1
+      type: script
+      label: Announce start
+      headline: "Preparing ${pipeline.target}"
+      script: echo "[example-headline] declarative headline emitted at node start"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    steps:
+      uuid: 26301fe0-8f06-442d-a6f3-d133d12784f3
+      type: script
+      label: Stepwise work
+      script: |
+        echo "step 1 of 2" >> "$ARTALIZED_HEADLINE_FILE"
+        sleep 1
+        echo "step 2 of 2" >> "$ARTALIZED_HEADLINE_FILE"
+        echo "[example-headline] runtime headlines appended during execution"
+      input:
+        upstream_output: "${nodes.announce.output}"

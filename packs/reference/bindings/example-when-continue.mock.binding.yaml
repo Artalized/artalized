@@ -1,0 +1,13 @@
+# Mock binding for the reference `example-when-continue` pipeline.
+#
+# [notify] is an inline-prompt agent node (no `contract:`), same construct
+# `example-inline-prompt.yaml` demonstrates. No `resolve:` entries are needed
+# because there are no skill contracts to resolve. The `ai_tool` field
+# selects the artalized-mock-agent executable so the pipeline runs without a
+# real LLM.
+
+binding:
+  pipeline: example-when-continue
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

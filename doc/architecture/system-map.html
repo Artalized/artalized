@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>*{box-sizing:border-box}html,body{margin:0;padding:0}</style>
+<title>Artalized — System Architecture (living map)</title>
+<style>
+  :root {
+    --ground: #eef0f3; --surface: #ffffff; --surface-2: #f5f6f9; --ink: #161a21;
+    --muted: #5c6572; --faint: #8a92a0; --hairline: #d8dce3; --teal: #0d6f83;
+    --teal-soft: #e2f1f4; --bronze: #a85a26; --bronze-soft: #f6ebe1; --green: #3a7856;
+    --green-soft: #e7f1ea; --neutral: #6b7280; --neutral-soft: #eceef1; --amber: #a9772f;
+    --edge: #6b7482; --inner-fill: #f4f6f8; --zone: #eaedf1;
+    --shadow: 0 1px 2px rgba(20,26,33,.05), 0 8px 24px rgba(20,26,33,.05);
+    --sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --mono: "SF Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0e1117; --surface: #161b24; --surface-2: #1a202a; --ink: #e8ebf0;
+      --muted: #9aa3b2; --faint: #6f7887; --hairline: #262d39; --teal: #3bb3c7;
+      --teal-soft: #10323a; --bronze: #d78a54; --bronze-soft: #2e2016; --green: #5bab7f;
+      --green-soft: #10231a; --neutral: #98a1b0; --neutral-soft: #1e242e; --amber: #cd9c50;
+      --edge: #7b8493; --inner-fill: #10151d; --zone: #12161e;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="light"]{--ground:#eef0f3;--surface:#fff;--surface-2:#f5f6f9;--ink:#161a21;--muted:#5c6572;--faint:#8a92a0;--hairline:#d8dce3;--teal:#0d6f83;--teal-soft:#e2f1f4;--bronze:#a85a26;--bronze-soft:#f6ebe1;--green:#3a7856;--green-soft:#e7f1ea;--neutral:#6b7280;--neutral-soft:#eceef1;--amber:#a9772f;--edge:#6b7482;--inner-fill:#f4f6f8;--zone:#eaedf1;--shadow:0 1px 2px rgba(20,26,33,.05),0 8px 24px rgba(20,26,33,.05);}
+  :root[data-theme="dark"]{--ground:#0e1117;--surface:#161b24;--surface-2:#1a202a;--ink:#e8ebf0;--muted:#9aa3b2;--faint:#6f7887;--hairline:#262d39;--teal:#3bb3c7;--teal-soft:#10323a;--bronze:#d78a54;--bronze-soft:#2e2016;--green:#5bab7f;--green-soft:#10231a;--neutral:#98a1b0;--neutral-soft:#1e242e;--amber:#cd9c50;--edge:#7b8493;--inner-fill:#10151d;--zone:#12161e;--shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);}
+
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--ground); color:var(--ink); font-family:var(--sans); line-height:1.55; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1280px; margin:0 auto; padding:52px 24px 96px; }
+  .eyebrow { font-family:var(--mono); font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--teal); margin:0 0 12px; }
+  h1 { font-size:clamp(28px,4.4vw,42px); line-height:1.05; letter-spacing:-.02em; font-weight:800; margin:0 0 16px; text-wrap:balance; }
+  .lede { font-size:clamp(15px,2vw,18px); color:var(--muted); max-width:70ch; margin:0; }
+  .lede strong { color:var(--ink); font-weight:650; }
+  .livebar { margin:22px 0 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .livebar .chip { font-family:var(--mono); font-size:12px; color:var(--muted); border:1px solid var(--hairline); border-radius:999px; padding:5px 12px; background:var(--surface); }
+  .livebar .chip.live { color:var(--green); border-color:var(--green); }
+  .livebar .chip b { color:var(--ink); }
+
+  section { margin-top:40px; }
+  .diagram-shell { background:var(--surface); border:1px solid var(--hairline); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; margin-top:22px; }
+  .diagram-scroll { overflow-x:auto; }
+  svg.arch { display:block; width:100%; min-width:960px; height:auto; }
+
+  .zone { fill:var(--zone); stroke:var(--hairline); }
+  .box-core { fill:var(--surface); stroke:var(--teal); }
+  .box-eco  { fill:var(--surface); stroke:var(--bronze); }
+  .box-eco-planned { fill:var(--surface); stroke:var(--bronze); stroke-dasharray:7 5; }
+  .box-target { fill:var(--green-soft); stroke:var(--green); }
+  .box-ext  { fill:var(--surface); stroke:var(--neutral); }
+  .box-inner { fill:var(--inner-fill); stroke:var(--hairline); }
+  .box-inner-new { fill:var(--bronze-soft); stroke:var(--bronze); }
+  .box-inner-planned { fill:var(--bronze-soft); stroke:var(--bronze); stroke-dasharray:5 4; }
+  .t-title { fill:var(--ink); font-family:var(--sans); font-weight:700; }
+  .t-sub { fill:var(--muted); font-family:var(--sans); }
+  .t-chip { fill:var(--muted); font-family:var(--mono); }
+  .t-zone { fill:var(--faint); font-family:var(--mono); letter-spacing:.12em; }
+  .t-ext { fill:var(--neutral); font-family:var(--sans); font-weight:700; }
+  .t-newflag { fill:var(--bronze); font-family:var(--mono); font-weight:700; }
+  .t-edge { fill:var(--edge); font-family:var(--mono); }
+  .edge { stroke:var(--edge); fill:none; stroke-width:1.6; }
+  .edge-dash { stroke:var(--edge); fill:none; stroke-width:1.6; stroke-dasharray:6 5; }
+
+  .legend { display:flex; flex-wrap:wrap; gap:16px 22px; padding:15px 22px; border-top:1px solid var(--hairline); background:var(--surface-2); align-items:center; }
+  .legend .item { display:flex; align-items:center; gap:9px; font-size:12.5px; color:var(--muted); font-family:var(--mono); }
+  .legend .sw { width:22px; height:14px; border-radius:4px; border:1.5px solid; }
+  .legend .sw.core{border-color:var(--teal);background:var(--surface);}
+  .legend .sw.eco{border-color:var(--bronze);background:var(--surface);}
+  .legend .sw.target{border-color:var(--green);background:var(--green-soft);}
+  .legend .sw.ext{border-color:var(--neutral);background:var(--surface);}
+  .legend .sw.planned{border-color:var(--bronze);background:var(--surface);border-style:dashed;}
+
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:22px; }
+  @media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+  .card { background:var(--surface); border:1px solid var(--hairline); border-radius:12px; padding:20px 22px; }
+  .card h3 { margin:0 0 12px; font-size:13px; font-family:var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--faint); }
+  .card ul { margin:0; padding-left:0; list-style:none; }
+  .card li { display:flex; gap:10px; padding:7px 0; border-bottom:1px solid var(--hairline); font-size:14px; color:var(--muted); }
+  .card li:last-child { border-bottom:none; }
+  .card li b { color:var(--ink); font-weight:620; font-family:var(--mono); font-size:12.5px; white-space:nowrap; }
+  .card li .d { flex:1; }
+  .card code { font-family:var(--mono); font-size:12.5px; color:var(--ink); }
+  .tag { display:inline-block; font-family:var(--mono); font-size:10.5px; padding:1px 7px; border-radius:999px; letter-spacing:.03em; vertical-align:middle; margin-left:6px; }
+  .tag.new { background:var(--bronze-soft); color:var(--bronze); }
+  .tag.planned { background:var(--surface-2); color:var(--amber); border:1px solid var(--amber); }
+
+  h2 { font-size:14px; font-family:var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--faint); font-weight:600; margin:0 0 4px; }
+  .section-lede { color:var(--muted); margin:0; max-width:70ch; font-size:15px; }
+  .foot { margin-top:52px; padding-top:22px; border-top:1px solid var(--hairline); color:var(--faint); font-size:13px; font-family:var(--mono); }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">Living system map · v2</p>
+  <h1>Artalized — System Architecture</h1>
+  <p class="lede">One map of the whole framework: what runs on a <strong>user's device</strong>, what runs on the <strong>platform host</strong>, what lives <strong>external</strong>, and what sits in the <strong>cloud/ecosystem</strong>. Kept up to date as the design evolves — this URL always holds the current picture.</p>
+  <div class="livebar">
+    <span class="chip live"><b>living document</b> — republished in place</span>
+    <span class="chip"><b>teal</b> = core</span>
+    <span class="chip"><b>bronze</b> = ecosystem</span>
+    <span class="chip"><b>dashed</b> = planned</span>
+  </div>
+
+  <section>
+    <div class="diagram-shell">
+      <div class="diagram-scroll">
+        <svg class="arch" viewBox="0 0 1240 900" role="img" aria-label="Artalized whole-framework architecture: clients, platform host, external services, and cloud ecosystem">
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="var(--edge)"/>
+            </marker>
+          </defs>
+
+          <!-- ZONES -->
+          <rect class="zone" x="24" y="44" width="1192" height="176" rx="12"/>
+          <text class="t-zone" x="40" y="66" font-size="11.5">CLIENTS · user devices — desktop / mobile / web</text>
+
+          <rect class="zone" x="24" y="256" width="800" height="618" rx="12"/>
+          <text class="t-zone" x="40" y="278" font-size="11.5">PLATFORM HOST · runs headless; UI is optional supervision</text>
+
+          <rect class="zone" x="848" y="256" width="368" height="300" rx="12"/>
+          <text class="t-zone" x="864" y="278" font-size="11.5">EXTERNAL SERVICES</text>
+
+          <rect class="zone" x="848" y="580" width="368" height="294" rx="12"/>
+          <text class="t-zone" x="864" y="602" font-size="11.5">CLOUD · ECOSYSTEM — distribution (mostly planned)</text>
+
+          <!-- EDGES (under boxes) -->
+          <!-- clients -> server -->
+          <path class="edge" d="M224,200 L224,304" marker-end="url(#ah)" marker-start="url(#ah)"/>
+          <path class="edge" d="M620,200 L620,304" marker-end="url(#ah)" marker-start="url(#ah)"/>
+          <path class="edge" d="M1016,200 L1016,232 L700,232 L700,304" marker-end="url(#ah)" marker-start="url(#ah)"/>
+          <text class="t-edge" x="330" y="248" font-size="12">WebSocket API (versioned) · auth + allowlist</text>
+          <!-- server -> engine -->
+          <path class="edge" d="M424,456 L424,478" marker-end="url(#ah)"/>
+          <text class="t-edge" x="436" y="472" font-size="11.5">subprocess CLI (engine run · branch-graph)</text>
+          <!-- engine -> workspaces -->
+          <path class="edge" d="M300,648 L300,684" marker-end="url(#ah)" marker-start="url(#ah)"/>
+          <text class="t-edge" x="312" y="672" font-size="11.5">git read/write · pipeline exec</text>
+          <!-- engine -> anthropic -->
+          <path class="edge" d="M796,540 L836,540 L836,368 L872,368" marker-end="url(#ah)" marker-start="url(#ah)"/>
+          <text class="t-edge" x="806" y="424" font-size="11.5" transform="rotate(-90 806 424)" text-anchor="middle">MCP ↔ AI tool</text>
+          <!-- workspaces -> remote git -->
+          <path class="edge" d="M796,760 L856,760 L856,494 L872,494" marker-end="url(#ah)" marker-start="url(#ah)"/>
+          <text class="t-edge" x="826" y="640" font-size="11.5" transform="rotate(-90 826 640)" text-anchor="middle">fetch / push</text>
+
+          <!-- ===== CLIENTS ===== -->
+          <rect class="box-core" x="64" y="90" width="320" height="110" rx="9" stroke-width="1.8"/>
+          <text class="t-title" x="84" y="120" font-size="17">Artalized UI</text>
+          <text class="t-sub" x="84" y="141" font-size="12.5">Flutter · first-party supervision</text>
+          <rect class="box-inner" x="84" y="154" width="280" height="30" rx="6"/>
+          <text class="t-chip" x="96" y="174" font-size="11.5">watch runs · answer HITL · edit pipelines</text>
+
+          <rect class="box-core" x="460" y="90" width="320" height="110" rx="9" stroke-width="1.8"/>
+          <text class="t-title" x="480" y="120" font-size="17">Admin CLI</text>
+          <text class="t-sub" x="480" y="141" font-size="12.5">artalized (commands) · ai (run sugar)</text>
+          <rect class="box-inner" x="480" y="154" width="280" height="30" rx="6"/>
+          <text class="t-chip" x="492" y="174" font-size="11.5">run · runs · admin subcommands · HITL</text>
+
+          <rect class="box-eco" x="856" y="90" width="320" height="110" rx="9" stroke-width="1.8"/>
+          <text class="t-title" x="876" y="120" font-size="17">Add-on apps</text>
+          <text class="t-sub" x="876" y="141" font-size="12.5">e.g. Branch Atlas · third-party clients</text>
+          <rect class="box-inner" x="876" y="154" width="280" height="30" rx="6"/>
+          <text class="t-chip" x="888" y="174" font-size="11.5">public API only · governed, scoped access</text>
+
+          <!-- ===== SERVER ===== -->
+          <rect class="box-core" x="52" y="304" width="744" height="152" rx="9" stroke-width="1.8"/>
+          <text class="t-title" x="72" y="334" font-size="17">Artalized Server</text>
+          <text class="t-sub" x="220" y="334" font-size="12.5">— WebSocket API · 127.0.0.1:8765</text>
+          <rect class="box-inner" x="72" y="348" width="216" height="30" rx="6"/>
+          <text class="t-chip" x="84" y="368" font-size="11.5">auth · allowlist · sessions</text>
+          <rect class="box-inner" x="300" y="348" width="256" height="30" rx="6"/>
+          <text class="t-chip" x="312" y="368" font-size="11.5">trigger · runs.subscribe · hitl.*</text>
+          <rect class="box-inner" x="568" y="348" width="208" height="30" rx="6"/>
+          <text class="t-chip" x="580" y="368" font-size="11.5">projects · pipeline editor</text>
+          <rect class="box-inner-new" x="72" y="386" width="234" height="30" rx="6"/>
+          <text class="t-chip" x="84" y="406" font-size="11.5">pack.query · pack.subscribe</text>
+          <text class="t-newflag" x="298" y="406" font-size="9.5" text-anchor="end">NEW</text>
+          <rect class="box-inner" x="318" y="386" width="196" height="30" rx="6"/>
+          <text class="t-chip" x="330" y="406" font-size="11.5">run-state store (SQLite)</text>
+          <rect class="box-inner" x="526" y="386" width="250" height="30" rx="6"/>
+          <text class="t-chip" x="538" y="406" font-size="11.5">access control · multi-user</text>
+
+          <!-- ===== ENGINE ===== -->
+          <rect class="box-core" x="52" y="478" width="744" height="170" rx="9" stroke-width="1.8"/>
+          <text class="t-title" x="72" y="508" font-size="17">Artalized Engine</text>
+          <text class="t-sub" x="222" y="508" font-size="12.5">— headless pipeline executor</text>
+          <rect class="box-inner" x="72" y="522" width="450" height="30" rx="6"/>
+          <text class="t-chip" x="84" y="542" font-size="11.5">nodes: script · agent · agent_router · start · watch · fan-out · merge</text>
+          <rect class="box-inner" x="534" y="522" width="242" height="30" rx="6"/>
+          <text class="t-chip" x="546" y="542" font-size="11.5">fail-fast config validation</text>
+          <rect class="box-inner" x="72" y="560" width="450" height="30" rx="6"/>
+          <text class="t-chip" x="84" y="580" font-size="11.5">MCP tools: write_output · read_input · human_input …</text>
+          <rect class="box-inner" x="534" y="560" width="242" height="30" rx="6"/>
+          <text class="t-chip" x="546" y="580" font-size="11.5">scheduler + watch triggers</text>
+          <rect class="box-inner" x="72" y="598" width="360" height="30" rx="6"/>
+          <text class="t-chip" x="84" y="618" font-size="11.5">sandbox — isolate untrusted packs</text>
+          <rect class="box-inner" x="444" y="598" width="332" height="30" rx="6"/>
+          <text class="t-chip" x="456" y="618" font-size="11.5">shells git · invokes the AI tool</text>
+
+          <!-- ===== WORKSPACES ===== -->
+          <rect class="box-target" x="52" y="684" width="744" height="166" rx="9" stroke-width="1.8"/>
+          <text class="t-title" x="72" y="714" font-size="16">Target workspace(s)</text>
+          <text class="t-sub" x="238" y="714" font-size="12">— on / accessible to the host</text>
+          <rect class="box-inner" x="72" y="728" width="340" height="102" rx="7"/>
+          <text class="t-title" x="90" y="756" font-size="14" font-family="var(--mono)">.git</text>
+          <text class="t-sub" x="90" y="778" font-size="12">repositories · branch graph</text>
+          <text class="t-sub" x="90" y="796" font-size="12">refs · commit history</text>
+          <rect class="box-inner" x="432" y="728" width="340" height="102" rx="7"/>
+          <text class="t-title" x="450" y="756" font-size="14" font-family="var(--mono)">.artalized/</text>
+          <text class="t-sub" x="450" y="778" font-size="12">installed packs · registered pipelines</text>
+          <text class="t-sub" x="450" y="796" font-size="12">contracts · bindings · dependencies.json</text>
+          <text class="t-sub" x="450" y="814" font-size="12">dev.json · per-run state</text>
+
+          <!-- ===== EXTERNAL ===== -->
+          <rect class="box-ext" x="872" y="308" width="320" height="120" rx="9" stroke-width="1.8"/>
+          <text class="t-ext" x="892" y="338" font-size="16">AI tool → Anthropic API</text>
+          <text class="t-sub" x="892" y="360" font-size="12.5">per agent node · Claude</text>
+          <rect class="box-inner" x="892" y="374" width="280" height="30" rx="6"/>
+          <text class="t-chip" x="904" y="394" font-size="11.5">binding profile: mock or live</text>
+
+          <rect class="box-ext" x="872" y="446" width="320" height="96" rx="9" stroke-width="1.8"/>
+          <text class="t-ext" x="892" y="476" font-size="16">Remote git (GitHub)</text>
+          <text class="t-sub" x="892" y="498" font-size="12.5">fetch / push · origin</text>
+          <text class="t-sub" x="892" y="518" font-size="12.5">commit &amp; PR watch events</text>
+
+          <!-- ===== ECOSYSTEM ===== -->
+          <rect class="box-eco-planned" x="872" y="624" width="320" height="86" rx="9" stroke-width="1.8"/>
+          <text class="t-title" x="892" y="652" font-size="15">Add-on &amp; pack registry</text>
+          <text class="t-sub" x="892" y="672" font-size="12">publish · discover · manifests</text>
+          <text class="t-sub" x="892" y="690" font-size="12">capability grants · signing</text>
+
+          <rect class="box-eco" x="872" y="724" width="320" height="60" rx="9" stroke-width="1.8"/>
+          <text class="t-title" x="892" y="750" font-size="15">Workflow packs</text>
+          <text class="t-sub" x="892" y="770" font-size="12">community / licensed · pluggable AI workflows</text>
+
+          <rect class="box-ext" x="872" y="800" width="320" height="60" rx="9" stroke-width="1.8"/>
+          <text class="t-ext" x="892" y="826" font-size="15">Distribution</text>
+          <text class="t-sub" x="892" y="846" font-size="12">server: uv/pipx · clients: stores/web · packs: install</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="item"><span class="sw core"></span> core (first-party)</span>
+        <span class="item"><span class="sw eco"></span> ecosystem (add-ons / packs)</span>
+        <span class="item"><span class="sw target"></span> target workspace</span>
+        <span class="item"><span class="sw ext"></span> external service</span>
+        <span class="item"><span class="sw planned"></span> planned / not yet built</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What lives where</h2>
+    <p class="section-lede">The same split, read as a checklist. The <span class="tag new">NEW</span> and <span class="tag planned">PLANNED</span> tags mark what this design adds versus what runs today.</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Client — user devices</h3>
+        <ul>
+          <li><b>Artalized UI</b><span class="d">Flutter supervision client; watch runs, answer HITL, edit pipelines. Optional — the engine runs without it.</span></li>
+          <li><b>Admin CLI</b><span class="d">Local-host administration. Commands only: <code>artalized &lt;subcommand&gt;</code> is the scriptable surface (run, runs, project, pack, addon, allowlist, workspace, server, config, audit, doctor). <code>ai &lt;pipeline&gt;</code> is terminal sugar for <code>artalized run &lt;pipeline&gt;</code>, the canonical CI/script entrypoint.</span></li>
+          <li><b>Add-on apps</b><span class="d">Third-party ecosystem clients (Branch Atlas is #1). Reach the platform through the public API only, under governed scoped access.</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Platform host — must run</h3>
+        <ul>
+          <li><b>Server</b><span class="d">WebSocket API: auth/allowlist/sessions, trigger + runs.subscribe + hitl, projects & pipeline editor, access control. Owns run-state SQLite. Adds the pack-capability primitive <code>pack.query</code>/<code>pack.subscribe</code><span class="tag new">NEW</span></span></li>
+          <li><b>Engine</b><span class="d">Headless executor: script/agent/agent_router/start/watch/fan-out/merge nodes, MCP tools, scheduler + watch triggers, fail-fast validation. <code>sandbox</code> for untrusted packs<span class="tag planned">PLANNED</span></span></li>
+          <li><b>Workspaces</b><span class="d"><code>.git</code> repos + <code>.artalized/</code> (installed packs, pipelines, contracts, bindings, state).</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>External services</h3>
+        <ul>
+          <li><b>Anthropic API</b><span class="d">The AI tool (Claude) invoked per agent node — the non-deterministic intelligence. Mock or live per binding profile.</span></li>
+          <li><b>Remote git</b><span class="d">GitHub/origin: fetch & push, plus commit and PR events that feed watch triggers.</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Cloud · ecosystem <span class="tag planned">PLANNED</span></h3>
+        <ul>
+          <li><b>Registry</b><span class="d">Marketplace to publish/discover add-on apps and packs; capability manifests, grants, signing.</span></li>
+          <li><b>Workflow packs</b><span class="d">Community / licensed pluggable AI workflows, installed into a workspace's <code>.artalized/</code>; a pack can also expose client-facing capabilities (e.g. a branch graph) via the core primitive.</span></li>
+          <li><b>Distribution</b><span class="d">Server via uv/pipx (REQ-SERVER-004); clients via app stores/web; packs via install-packs.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The seams — public contracts</h2>
+    <p class="section-lede">Everything integrates across these versioned boundaries, never by importing internals. They are the ecosystem's foundation.</p>
+    <div class="card" style="margin-top:16px;">
+      <ul>
+        <li><b>WebSocket API</b><span class="d">Client ↔ server. Every verb any client uses; add-ons use the same surface (parity). Versioned.</span></li>
+        <li><b>Engine CLI</b><span class="d">Server ↔ engine, subprocess/stdout — not a code import. <code>run</code>, <code>install-packs</code>, <code>deploy</code>, <code>branch-graph</code>.</span></li>
+        <li><b>MCP tool contract</b><span class="d">Engine ↔ AI tool at each node: <code>write_output</code>, <code>read_input</code>, <code>signal_confidence</code>, <code>human_input</code>.</span></li>
+        <li><b>Pack format</b><span class="d">Manifest + pipelines + contracts + bindings + node prefabs; installed via dependencies.json.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <p class="foot">Living map · v2 · reflects the committed PRD/TRD principles and the platform requirements (pack-capability primitive, security, public API).</p>
+</div>
+</body>
+</html>

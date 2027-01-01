@@ -1,0 +1,24 @@
+{
+  "name": "review-changes",
+  "input": {
+    "scope": {
+      "type": "string"
+    },
+    "diff": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "findings": {
+      "type": "list",
+      "items": {
+        "type": "object"
+      },
+      "description": "At most five finding objects, most serious first, each with the string keys title, file, problem, old and new. An empty list when nothing is wrong. Written as a native list, never as JSON text inside a string."
+    }
+  },
+  "description": "Reviews one change (scope, diff) in the user's repository and returns the real defects it introduces, each with an exact one-place text replacement that fixes it. Changes no file: a script checks every finding, a person picks the ones to fix, and a script applies them.",
+  "tools": [
+    "write_output"
+  ]
+}

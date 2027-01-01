@@ -1,0 +1,15 @@
+{
+  "name": "example-alternative-path-nary-mode",
+  "input": {
+    "mode": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "branch_key": {
+      "type": "string"
+    }
+  },
+  "description": "Agent-router contract for the reference pack's n-ary alternative-path example — routes the run's MODE launch input to exactly one of 'alpha', 'beta' or 'gamma'. The shape a generated alternative-path region's own selector contract carries (tools/generate_pipeline_from_manifest.py::build_mode_selector_contract), hand-authored here as the smallest isolated exercise of it.",
+  "tools": []
+}

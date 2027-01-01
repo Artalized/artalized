@@ -1,0 +1,6 @@
+{
+  "name": "noop",
+  "description": "The smallest end-to-end pipeline the platform ships, for checking that a pack install works.",
+  "version": "0.1.0",
+  "supported_artalized_version": ">=0.1.0, <0.2.0"
+}

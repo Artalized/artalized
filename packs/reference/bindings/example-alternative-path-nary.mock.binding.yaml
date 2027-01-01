@@ -1,0 +1,14 @@
+# Mock wiring for the example `example-alternative-path-nary` pipeline.
+#
+# Maps the `example-alternative-path-nary-mode` contract to its scripted mock
+# workflow under `mock-workflows/` and selects the `artalized-mock-agent`
+# executable. Used for deterministic demo and CI runs that do not require a
+# real LLM -- the same wiring `example-agent-router.mock.binding.yaml` uses for its
+# own agent_router-node contract.
+
+binding:
+  pipeline: example-alternative-path-nary
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-alternative-path-nary-mode: mock:example-alternative-path-nary-mode

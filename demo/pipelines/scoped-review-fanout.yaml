@@ -1,0 +1,90 @@
+# Demo pipeline -- fan-out interior `pipeline` node: scoped-review scenario
+# (REQ-PIPELINE-062).
+#
+# Topology:
+#
+#   [begin]
+#      |
+#      v
+#   [producer (script)] -- emits a runtime-computed, newline-delimited list
+#      |                    of review scopes (never hardcoded)
+#      v
+#   [regions (fan-out: dynamic, policy: partial_success)]
+#      |  one branch per scope; each branch invokes the `scoped-review`
+#      |  sub-pipeline in an isolated nodes.<fanout>.branches.<i> subscope
+#      v
+#   [review (pipeline, interior)] -- per branch: ${item.value} -> scoped-review's
+#      |                              `scope` input; its declared `report` output
+#      |                              collects into the fan-out's aggregation
+#      v
+#   [sync (merge)] -- barrier: waits for every branch to reach a terminal state
+#      |
+#      v
+#   [report (script)] -- reads ${nodes.regions.reports}, the aggregated list
+#
+# Demonstrates the REQ-PIPELINE-062 AC-001/AC-004 contract: a fan-out-interior
+# `pipeline` node runs once per branch, its call-site `inputs:` resolve
+# `${item.*}` to the active branch's value before the sub-pipeline is invoked,
+# and its declared `outputs:` participate in the fan-out's `outputs:`
+# aggregation exactly like a `script` interior node's output would.
+#
+# Built on the reference-pack fan-out examples
+# (packs/reference/pipelines/example-fan-out-dynamic.yaml), not the retired
+# demo/pipelines/fanout-merge.yaml.
+#
+# Register `scoped-review` alongside this pipeline so the engine can resolve
+# the `pipeline:` reference.
+
+pipeline:
+  id: scoped-review-fanout
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    begin:
+      uuid: 9d4e7b21-5a63-4f18-8c92-1e6d0a3f7c85
+      type: start
+      run_lane: main
+
+    producer:
+      uuid: 2c8f5a94-6e31-4d70-b9a4-3f7c1e8b0d26
+      type: script
+      script: demo/scripts/list_review_scopes.py
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    regions:
+      uuid: b71e4c08-9a52-4d3f-8e60-7c1a5f9d2b43
+      type: fan-out
+      dynamic: true
+      # A scope no reviewer could reach never blocks the others -- a failed
+      # branch aligns null in `reports` and its envelope in `reports_errors`.
+      policy: partial_success
+      outputs:
+        reports: "${nodes.review.report}[]"
+      input:
+        upstream_output: "${nodes.producer.output}"
+
+    review:
+      uuid: 7a3d9f16-4c85-4b2e-a071-6d8f2a5c9e14
+      type: pipeline
+      pipeline: scoped-review
+      input:
+        upstream_output: "${nodes.regions.output}"
+      inputs:
+        scope: "${item.value}"
+
+    sync:
+      uuid: 5e2b8c47-1f96-4a30-bd85-9c4e7a1f6b02
+      type: merge
+      input:
+        upstream_output: "${nodes.review.output}"
+
+    report:
+      uuid: 4f1a6d29-8b53-47ce-9d16-2a8f0c5e7b34
+      type: script
+      result: true
+      script: demo/scripts/summarize_reviews.py
+      input:
+        upstream_output: "${nodes.sync.output}"
+        reports: "${nodes.regions.reports}"

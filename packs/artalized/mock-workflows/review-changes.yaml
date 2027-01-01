@@ -1,0 +1,37 @@
+name: review-changes
+description: >
+  Deterministic scenario for the review-changes pipeline's mock profile. A change that carries the
+  marker `review-demo` gets three findings against the fixture file `pricing.py`: two whose fix can
+  be applied, and one outside the change, which the pipeline's own check must drop. Any other
+  change gets none.
+stdout_delay_ms: 50
+stdout:
+  - "Reviewing the change..."
+branches:
+  - contains: "review-demo"
+    steps:
+      - tool: write_output
+        args:
+          name: findings
+          value:
+            - title: "Average of an empty list crashes"
+              file: "pricing.py"
+              problem: "An order without items makes len(prices) zero, so the division raises ZeroDivisionError."
+              old: "    return sum(prices) / len(prices)"
+              new: "    return sum(prices) / len(prices) if prices else 0"
+            - title: "Discount is added instead of subtracted"
+              file: "pricing.py"
+              problem: "A 10 percent discount raises the price by 10 percent."
+              old: "price * (1 + percent / 100)"
+              new: "price * (1 - percent / 100)"
+            - title: "A fix outside the change"
+              file: "../elsewhere.py"
+              problem: "The check must drop this finding."
+              old: "a"
+              new: "b"
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: findings
+          value: []

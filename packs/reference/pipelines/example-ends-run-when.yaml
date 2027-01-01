@@ -1,0 +1,86 @@
+# Reference pack example -- a node that ends the run only on one of its own outcomes
+# (REQ-PIPELINE-127).
+#
+# `ends_run: {status, message, when}` on a routing script node ends the run when the node
+# completes AND its own outcome satisfies `when`: a `channel` (the routing channel the exit
+# signal selected) or an `output` with `equals` (a typed output holding that value). When
+# `when` does not hold the node routes along its edges as if it declared no ending. One node
+# both routes and ends the run, so no extra terminal node per outcome is needed, and the
+# node does not fail.
+#
+# Topology:
+#
+#   [start:begin] --> [wait] --merged-----> [teardown]
+#                        |
+#                        +----parked-----> [report]   (the run ends at [wait])
+#
+# Behaviour (deterministic, no model call):
+#   1. [wait]     -- exits 3: the work has not landed, so the exit code maps to `parked`.
+#                    `ends_run.when.channel: parked` holds, so the run ends `completed` with
+#                    "parked: not landed yet; teardown did not run" and no node fails.
+#   2. [report]   -- does not run; the run ended at [wait].
+#      [teardown] -- does not run.
+#
+# Change the exit code to 0 and the `merged` channel is selected: the condition does not hold,
+# [teardown] runs and the run completes as usual.
+#
+# Nodes used:
+#   start, script (routing block + conditional `ends_run:`), script (consumers)
+
+pipeline:
+  id: example-ends-run-when
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a routing node that ends the run on one outcome only.'
+  keywords:
+    - reference
+    - example
+    - ends run
+    - parked
+    - conditional
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 3816dd23-9932-4073-8418-13dbf4b509bc
+      type: start
+      run_lane: main
+
+    wait:
+      uuid: e2dd9486-fbad-4e85-8dfc-017b5def9b29
+      type: script
+      label: Wait for the merge
+      script: |
+        printf '{"reason": "not landed yet"}' > "$ARTALIZED_OUTPUT_FILE"
+        exit 3
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        mode: return_code
+        map:
+          "0": merged
+          "3": parked
+        reason:
+          type: string
+      ends_run:
+        status: completed
+        message: "parked: ${nodes.wait.reason}; teardown did not run"
+        when:
+          channel: parked
+
+    teardown:
+      uuid: 4dd063fc-244d-460f-9e59-d0b142390edc
+      type: script
+      label: Teardown
+      result: true
+      script: echo "[example-ends-run-when] teardown"
+      input:
+        route: "${nodes.wait.merged}"
+
+    report:
+      uuid: dd9b1961-abf2-4589-8f97-4a9cf865cb5c
+      type: script
+      label: Report
+      script: echo "[example-ends-run-when] report -- the run ended at wait"
+      input:
+        route: "${nodes.wait.parked}"

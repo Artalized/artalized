@@ -1,0 +1,36 @@
+# E2E scenario for the reference Agent Watchdog construct
+# (example-agent-watchdog, REQ-PIPELINE-060).
+#
+# Defining construct: the pipeline-level `watchdog:` block. `deploy` exits
+# non-zero (an unhandled runtime failure with no return-code routing), so the
+# engine invokes the bound `mock:example-agent-watchdog-recovery` skill
+# through the existing agent execution path. The scenario always signals high
+# confidence, so `deploy` completes with the repaired output and the
+# recovered-with-synthetic-output marker, and `announce` runs afterward --
+# proving the run proceeds past a recovered node instead of failing
+# terminally.
+name: Reference — Agent Watchdog (recovered)
+description: >
+  Triggers example-agent-watchdog and asserts deploy fails then recovers via
+  the bound watchdog skill, announce runs afterward, and the run completes.
+pipeline: reference:pipelines/example-agent-watchdog.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: deploy
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: deploy
+      contains: "repaired deploy output"
+
+  - wait_state:
+      node: announce
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

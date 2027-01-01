@@ -1,0 +1,50 @@
+# Reference pack example -- the integration pipeline `example-watchdog-integration` names in its
+# watchdog block (REQ-PIPELINE-123).
+#
+# The stand-in for `acme-ops:patch-integration`: it declares the one input the server
+# supplies, `finding_path`, and in one script node reads the repair finding. A finding without
+# `schema_version` is refused with the real pipeline's marker, `patch-integration refused: guard
+# schema_version: ...`, so the refusal reaches incident escalation exactly as the production one
+# does. It merges nothing and calls no agent. It is not meant to be launched by hand
+# (`user_invocable: false`): the server starts it for a proven repair when the operator setting
+# `watchdog_integration` is on.
+#
+# The finding lives under the workspace config root, which the script sandbox grants, so this
+# stand-in reads it with the sandbox enforced. The production integration, which merges to real
+# remotes, runs with `ARTALIZED_SANDBOX=disabled` (trusted development).
+
+pipeline:
+  id: example-watchdog-integrate
+  pack: artalized/reference
+  user_invocable: false
+  binding_profile: mock
+
+  inputs:
+    finding_path:
+      type: text
+      label: "finding_path"
+      source: external
+
+  nodes:
+    begin:
+      uuid: 925e72d9-7e18-4222-aefe-d493fa4ae738
+      type: start
+      run_lane: main
+
+    integrate:
+      uuid: 331b1a9a-b58a-4536-a65c-c67fb94e451d
+      type: script
+      label: "Read the repair finding"
+      script: |
+        set -eu
+        finding="$ARTALIZED_INPUT_finding_path"
+        if ! grep -q '"schema_version"' "$finding"; then
+          echo "patch-integration refused: guard schema_version: the finding at $finding has no schema_version" >&2
+          exit 1
+        fi
+        echo "integrated finding $finding"
+      input:
+        upstream_output: "${nodes.begin.output}"
+        finding_path: "${pipeline.finding_path}"
+      outputs:
+        output: "stdout"

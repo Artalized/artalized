@@ -1,0 +1,33 @@
+# E2E scenario for the reference keyed `start` construct (example-concurrency-key).
+#
+# Defining construct: a `start` node whose `concurrency_key` is resolved from a run
+# input. The scenario launches a keyed run, finishes it at its gate and asserts that
+# it completes.
+name: Reference — start node with a concurrency key
+description: >
+  Triggers example-concurrency-key, waits for the hold node to reach hitl_needed,
+  accepts the gate and asserts the run completes.
+pipeline: reference:pipelines/example-concurrency-key.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: hold
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_send:
+      node: hold
+      message: "yes"
+
+  - hitl_accept:
+      node: hold
+
+  - wait_state:
+      node: hold
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

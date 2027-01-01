@@ -1,0 +1,30 @@
+# E2E scenario for the reference project-overlay construct
+# (example-project-overlay).
+#
+# Defining construct: a project overlay under
+# `.artalized/overlays/reference/example-project-overlay.yaml` merged onto the
+# pack pipeline in memory. This scenario triggers the pipeline in the demo
+# workspace, where demo/setup.sh wrote that overlay, so the run applies it and
+# `assert_run_overlays` proves the run row recorded the overlay file, its SHA-256
+# and the changed nodes (a run that applied nothing fails here). The merge and
+# refusals are covered by the engine tests in pipeline/tests/test_pipeline_overlay.py.
+name: Reference — project overlay of agent-context fields on a pack pipeline
+description: >
+  Triggers example-project-overlay under the mock profile and asserts both
+  agent nodes and the run complete.
+pipeline: reference:pipelines/example-project-overlay.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: override
+      state: completed
+      timeout_s: 60
+
+  - wait_run_state:
+      state: completed
+
+  - assert_run_overlays:
+      file: .artalized/overlays/reference/example-project-overlay.yaml
+      changed_nodes: [step, override]

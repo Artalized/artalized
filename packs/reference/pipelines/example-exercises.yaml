@@ -1,0 +1,95 @@
+# Reference pack example -- named exercises shipped beside a pipeline
+# (REQ-PLATFORM-060).
+#
+# Demonstrates the sibling `example-exercises.exercises.json`: named,
+# runnable scenarios the pipeline carries with its own definition. Each
+# exercise states its trigger inputs, a workspace snapshot recipe and the
+# outcome checks that decide pass/fail; the two routing exercises also name
+# the branch the run must take (`route=escalate`, `route=standard`), so a run
+# that falls to the other arm fails the exercise.
+#
+# Run them with:
+#   artalized-engine exercise run packs/reference/pipelines/example-exercises.yaml --all
+#
+# The `route` agent_router node decides on the request text under `binding_profile:
+# mock`: the `example-exercises-router` mock workflow routes on the request
+# alone (`mock_routing` shape: a `contains` entry ahead of the default), so
+# varying the trigger input in an exercise is all it takes to drive a
+# different branch -- no mock edit per scenario.
+#
+# Topology:
+#
+#   [begin] --> [intake] --> [route] --escalate--> [escalate_handler]
+#                                    \--standard--> [standard_handler]
+#
+# Nodes used:
+#   start  -- manual trigger entry point
+#   script -- [intake] carries the request forward as `processed_output`;
+#             both handlers report which arm ran
+#   agent_router -- [route] picks `escalate` or `standard` from the request
+
+pipeline:
+  id: example-exercises
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: named exercises shipped beside a pipeline.'
+  keywords:
+    - reference
+    - example
+    - exercises
+    - test
+  binding_profile: mock
+
+  inputs:
+    request:
+      type: text
+      label: "Request"
+      source: external
+      default: "routine request"
+
+  nodes:
+    begin:
+      uuid: 6e1a4c2b-3d5f-4a7e-8b9c-1d2e3f4a5b6c
+      type: start
+      run_lane: main
+
+    intake:
+      uuid: 7f2b5d3c-4e6a-4b8f-9cad-2e3f4a5b6c7d
+      type: script
+      label: "Carry the request forward"
+      script: |
+        python3 -c 'import json,sys; print(json.load(sys.stdin)["request"])'
+      input:
+        upstream_output: "${nodes.begin.output}"
+        request: "${pipeline.request}"
+      outputs:
+        processed_output: stdout
+
+    route:
+      uuid: 8a3c6e4d-5f7b-4c9a-8dbe-3f4a5b6c7d8e
+      type: agent_router
+      label: "Route by urgency"
+      contract: example-exercises-router
+      additional_context: "Route the request to the 'escalate' or 'standard' branch."
+      input:
+        processed_output: "${nodes.intake.processed_output}"
+
+    escalate_handler:
+      uuid: 9b4d7f5e-6a8c-4dab-9ecf-4a5b6c7d8e9f
+      type: script
+      label: "Handle an escalated request"
+      script: echo "[example-exercises] escalated"
+      outputs:
+        output: stdout
+      input:
+        routed_output: "${nodes.route.escalate}"
+
+    standard_handler:
+      uuid: ac5e8a6f-7b9d-4ebc-8fd0-5b6c7d8e9fa0
+      type: script
+      label: "Handle a standard request"
+      script: echo "[example-exercises] standard"
+      outputs:
+        output: stdout
+      input:
+        routed_output: "${nodes.route.standard}"

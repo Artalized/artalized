@@ -1,0 +1,48 @@
+{
+  "name": "fix-helper-propose",
+  "input": {
+    "error_class": {
+      "type": "string"
+    },
+    "error_message": {
+      "type": "string"
+    },
+    "target_path": {
+      "type": "string"
+    },
+    "document": {
+      "type": "string"
+    },
+    "field_hint": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "summary": {
+      "type": "string"
+    },
+    "field": {
+      "type": "string"
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "proposed_content": {
+      "type": "string",
+      "required": false
+    },
+    "edit": {
+      "type": "list",
+      "items": {
+        "type": "object"
+      },
+      "required": false,
+      "description": "Ordered list of edit operation objects (replace_text, set or delete), written as a native list, never as JSON text inside a string."
+    }
+  },
+  "description": "Editor fix helper propose agent (REQ-UI-104): given one surfaced editor error (error_class, error_message), the file it concerns (target_path), the content to fix (document) and an optional field hint, proposes the smallest change that clears the error. Writes nothing itself: it reports either the full corrected file text (proposed_content) or a list of edit operation objects (edit), and the pipeline renders the diff for human review before anything is applied.",
+  "tools": [
+    "read_input",
+    "write_output"
+  ]
+}

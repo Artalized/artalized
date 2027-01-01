@@ -1,0 +1,28 @@
+# E2E scenario for the reference `watch` construct (example-watch).
+#
+# Defining construct: the activatable watchdog. A watch node with an incoming edge
+# is dormant at registration and armed only when the run traversal reaches it; arming
+# is non-blocking and records the marker output `watch:<branch>:activated` (branch
+# `guard`). Firing is intentionally out of scope — git.commit watch firing is not
+# implemented server-side — so the scenario asserts the watch arms/activates only
+# (per the spec resolution), and the run completes.
+name: Reference — watch node (armed)
+description: >
+  Triggers example-watch and asserts the watch node activates (output
+  watch:guard:activated) and the run completes. Armed/activated only, not fired.
+pipeline: reference:pipelines/example-watch.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: on_commit
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: on_commit
+      contains: "watch:guard:activated"
+
+  - wait_run_state:
+      state: completed

@@ -1,0 +1,46 @@
+# Artalized native pack — general-purpose conversational chat pipeline.
+#
+# Unlike the reference/demo interactive-agent examples (example-interactive-agent,
+# agent-dialogue), which stay mock-only mechanism demos exercising a fixed, scripted
+# number of `human_input` turns, this pipeline is the first genuinely usable,
+# open-ended conversational pipeline: trigger it and hold a real multi-turn dialogue
+# with an LLM-backed agent on any topic, ending only when the human signals they are
+# done. It runs on the real (default) binding profile, not `binding_profile: mock`.
+#
+# The agent wraps no specific framework's skill, so it ships in its own native
+# `artalized` pack rather than a vendor-specific pack (contrast the `git-ops`
+# pack, whose agent nodes carry git-workflow-specific briefs).
+
+pipeline:
+  id: chat
+  pack: artalized/artalized
+  user_invocable: true
+  description: Hold an open-ended multi-turn conversation with an LLM-backed agent on any topic.
+  keywords:
+    - chat
+    - converse
+    - ask a question
+
+  nodes:
+    begin:
+      uuid: 27b0f43e-8719-4c62-a5c2-099fbbdcb26b
+      type: start
+      run_lane: main
+
+    chat:
+      uuid: 3c799af2-2071-4798-8da2-774d25d45c4f
+      type: agent
+      interactive: true
+      contract: chat
+      label: "Chat"
+      # Pin a summarized-display model so the agent's extended thinking is
+      # actually visible. The `claude` CLI only surfaces `thinking`
+      # text in its stream-json output on models whose thinking display defaults
+      # to summarized (e.g. `claude-sonnet-4-6`); opus-tier models (4.7/4.8)
+      # return thinking blocks with empty text, so the `thinking_budget_tokens`
+      # knob on the default binding would render nothing there. `sonnet` is the
+      # strongest standard logical model that surfaces reasoning; it must be
+      # present in the deployment's `.artalized/llm_model_mapping.json`.
+      model: sonnet
+      input:
+        text: "${nodes.begin.output}"

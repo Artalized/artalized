@@ -1,0 +1,24 @@
+# E2E scenario for the reference `merge` construct (example-merge).
+#
+# Defining construct: the merge node, which exists only downstream of a fan-out
+# (its synchronisation gate depends on the fan-out's instance rows). This scenario
+# drives the pack's minimal static fan-out + merge with the focus on the merge:
+# it starts when reached but does not complete until every spawned branch (one,
+# two) reaches a terminal state, then produces no aggregated output. Asserts the
+# merge completes and the run completes (AC-002).
+name: Reference — merge node
+description: >
+  Triggers example-merge and asserts the merge node completes (gating on both
+  spawned branches) and the run completes.
+pipeline: reference:pipelines/example-merge.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: sync
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

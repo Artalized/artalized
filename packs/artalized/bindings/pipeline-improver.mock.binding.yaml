@@ -1,0 +1,15 @@
+# Mock wiring for the `pipeline-improver` pipeline -- used by its own mock-profile
+# e2e integration test (task 08) and by any target measured with a mock binding
+# profile so the whole loop runs deterministically in CI with no live LLM.
+#
+# Maps both agent contracts to their scripted mock workflows under `mock-workflows/`
+# and selects the `artalized-mock-agent` executable.
+
+binding:
+  pipeline: pipeline-improver
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    improver-propose: mock:improver-propose
+    improver-simulated-user: mock:improver-simulated-user
+    improver-evaluate: mock:improver-evaluate

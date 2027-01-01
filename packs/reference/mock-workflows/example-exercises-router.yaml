@@ -1,0 +1,15 @@
+name: example-exercises-router
+description: >
+  Agent router node scenario for the example-exercises reference pipeline. Routes on
+  the request text: a request mentioning "urgent" goes to the `escalate`
+  branch, anything else to `standard`, so an exercise changes the branch by
+  changing its trigger input alone.
+stdout:
+  - "standard"
+branches:
+  - contains: "urgent"
+    stdout:
+      - "escalate"
+    steps: []
+  - default: true
+    steps: []

@@ -1,0 +1,76 @@
+# Reference pack example — minimal `agent_router` node with both branch targets.
+#
+# Demonstrates the conditional-branching primitive. The `contract:` field
+# resolves to a workflow via the binding file; the agent_router node emits a branch
+# key and only the matching downstream node activates. Downstream nodes connect
+# via `<agent_router>.approved` / `<agent_router>.rejected` (channel names vary with the
+# configured agent_router scenario). An agent_router node requires at least one downstream
+# consumer — the engine rejects a dangling agent_router node at runtime — so both
+# branch targets are declared here, making this a runnable (not parse-only)
+# reference. Under `binding_profile: mock` the `example-gate` scenario routes to
+# the `approved` branch.
+#
+# The `analyse` script node sits between `begin` and `gate` specifically so
+# `gate`'s typed `processed_output` input is fed by a typed producer output,
+# rather than by `begin` (a `start` node, which has no typed outputs). A
+# `script` node with an inline typed `outputs:` schema is the producer here
+# -- not a contract-based agent -- because named-channel references
+# (`${nodes.<id>.<key>}`) are validated against a node's own declared output
+# schema, and a contract-based agent/agent_router node's contract-declared output
+# schema is consulted only for the type-compatibility check itself, not for
+# resolving which named channels exist. This makes the `analyse` -> `gate`
+# edge a genuine, shipped exercise of the startup cross-node
+# type-compatibility check (REQ-PIPELINE-053 AC-002/AC-003) — an identical
+# string/string pairing the engine accepts at registration — not merely
+# typed-input parsing.
+
+pipeline:
+  id: example-agent-router
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: an agent_router node with two branch targets.'
+  keywords:
+    - reference
+    - example
+    - agent_router
+    - branch
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 555cd878-b8df-4222-90ec-f45c5505715e
+      type: start
+      run_lane: main
+
+    analyse:
+      uuid: 3f2a6c9d-4b1e-4a7f-9d3c-6e8b1f5a2c47
+      type: script
+      script: |
+        printf '{"processed_output": "analysis complete"}' > "$ARTALIZED_OUTPUT_FILE"
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        processed_output:
+          type: string
+
+    gate:
+      uuid: 9df1119b-2607-4cad-9395-d162db53c753
+      type: agent_router
+      contract: example-gate
+      additional_context: "Route the upstream output to the 'approved' or 'rejected' branch."
+      input:
+        processed_output: "${nodes.analyse.processed_output}"
+
+    approved:
+      uuid: 708f625d-1c7c-4ddf-a68f-85a57837809b
+      type: script
+      script: echo "[example-agent-router] routed to approved branch"
+      input:
+        routed_output: "${nodes.gate.approved}"
+
+    rejected:
+      uuid: 7156999d-c824-4958-a8f8-0a9b29aae384
+      type: script
+      script: echo "[example-agent-router] routed to rejected branch"
+      input:
+        routed_output: "${nodes.gate.rejected}"

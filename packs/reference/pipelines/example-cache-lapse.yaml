@@ -1,0 +1,68 @@
+# Reference pack example -- prompt-cache lapse detection in isolation
+# (REQ-PIPELINE-089).
+#
+#   begin --> base --> resumed  (shared: resumes base's session; checked)
+#                  \-> fresh    (fresh: no resume; never checked)
+#
+# Before `resumed` issues `--resume`, the engine compares the wall-clock time
+# since `base` completed against the effective cache TTL (no `cache_ttl:` is
+# declared here, so the 5m provider default). When the gap is larger, the
+# node's usage ledger row carries a cache-lapse marker (predecessor, elapsed,
+# TTL) that the server usage payload and the UI inspector surface, which
+# separates an expensive lapsed re-write from a normal cache write. `fresh`
+# is `context: fresh`: it resumes nothing, so it is never flagged.
+#
+# Making the lapse reproducible: a real idle period past 5m is impractical in
+# a demo, so launch the engine/server with
+#   ARTALIZED_CACHE_LAPSE_CLOCK_OFFSET_SECONDS=400
+# which shifts the engine's clock forward for this check only. Without it the
+# run completes with no marker on any node.
+#
+# Scope under `binding_profile: mock`: detection is pure arithmetic on the
+# predecessor's completion time, so it runs identically on the mock binding;
+# the mock agent just never pays a real cache re-write. Detection only -- the
+# engine does not re-warm the cache. See doc/nodes/agent.md's Gotchas.
+
+pipeline:
+  id: example-cache-lapse
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: prompt-cache lapse detection.'
+  keywords:
+    - reference
+    - example
+    - cache
+    - prompt cache
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 5b0c1d2e-7a41-4c8e-9d36-0f1a2b3c4d51
+      type: start
+      run_lane: main
+
+    base:
+      uuid: 6c1d2e3f-8b52-4d9f-8e47-1a2b3c4d5e62
+      type: agent
+      contract: example-analyse
+      input:
+        text: "${nodes.begin.output}"
+
+    resumed:
+      uuid: 7d2e3f40-9c63-4eaf-9f58-2b3c4d5e6f73
+      type: agent
+      contract: example-analyse
+      context: shared
+      base_session: base
+      result: true
+      input:
+        text: "${nodes.base.output}"
+
+    fresh:
+      uuid: 8e3f4051-ad74-4fb0-a069-3c4d5e6f7084
+      type: agent
+      contract: example-analyse
+      context: fresh
+      result: true
+      input:
+        text: "${nodes.base.output}"

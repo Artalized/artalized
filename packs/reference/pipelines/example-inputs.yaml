@@ -1,0 +1,55 @@
+# Reference pack example — pipeline-level `inputs:` block in isolation.
+#
+# Demonstrates external pipeline inputs (REQ-PIPELINE-035): values the caller
+# supplies at trigger time (CLI/UI launcher) rather than through mid-run HITL
+# prompts. A node body references them via `${pipeline.<input_id>}`.
+#
+# This is the smallest config that exercises the `inputs:` construct, including
+# a `choice` input that declares a `default` — the launcher preselects the
+# default and omits the redundant skip option for it (bug-003), and the editor
+# round-trips the whole block verbatim on save (bug-002).
+
+pipeline:
+  id: example-inputs
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: pipeline-level inputs.'
+  keywords:
+    - reference
+    - example
+    - inputs
+    - parameters
+
+  inputs:
+    label:
+      type: text
+      label: "Run label"
+      source: external
+      default: "demo"
+    mode:
+      type: choice
+      label: "Mode"
+      source: external
+      default: "fast"
+      choices:
+        - fast
+        - thorough
+
+  nodes:
+    begin:
+      uuid: 2c2a0d4e-1f2b-4a6e-9d10-7c0a1b2c3d4e
+      type: start
+      run_lane: main
+
+    show:
+      uuid: 3d3b1e5f-2a3c-4b7f-8e21-8d1b2c3d4e5f
+      type: script
+      # The resolved inputs arrive on stdin as a JSON map (the engine
+      # substitutes the `${pipeline.*}` references in the `input:` block below,
+      # not inside this script body). Echo them back so a run shows the values
+      # the caller supplied (or the declared defaults).
+      script: 'echo "[example-inputs] resolved inputs: $(cat)"'
+      input:
+        upstream_output: "${nodes.begin.output}"
+        label: "${pipeline.label}"
+        mode: "${pipeline.mode}"

@@ -1,0 +1,75 @@
+[project]
+name = "artalized-pipeline"
+version = "0.1.0"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = [
+    "artalized-packs",
+    "pyyaml>=6.0",
+    "uuid6>=2024.7.10",
+    "cryptography>=42",
+    "anthropic>=2",
+    "jsonschema>=4.0",
+    "packaging>=24.0",
+]
+
+[project.scripts]
+artalized-engine = "artalized_pipeline.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["artalized_pipeline"]
+
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
+
+[dependency-groups]
+dev = [
+    "ruff==0.16.10",
+    "mypy==1.20.2",
+    "types-PyYAML",
+    "pytest>=8.0",
+    "coverage>=7.4",
+    # REQ-PIPELINE-071 AC-005/AC-009: the stub-run CI enumeration gate
+    # (tests/test_stub_run_shipped_pipelines.py) drives a real
+    # `artalized-mock-agent` subprocess for every shipped pipeline that
+    # declares a "mock" binding profile. CI runs this component's test
+    # suite in total isolation (`uv sync` + `uv run pytest` inside
+    # `pipeline/`, never the unified dev venv), so the console script must
+    # be installed into `pipeline`'s own venv for
+    # `_resolve_mock_agent_exe`'s current-venv check to find it there.
+    "artalized-mock-agent",
+    # In turn, an agent node with a real skill spawns the mock agent, which
+    # spawns `artalized-mcp-server` (over stdio) to service its tool calls --
+    # a second console script, from the `server` package this time. Same
+    # isolation gap as above: without it, `_resolve_mcp_server_exe` falls
+    # back to a bare command name `subprocess.Popen` cannot find. Mirrors the
+    # precedent in `server/pyproject.toml`'s own dev group, which already
+    # depends on `artalized-pipeline` for its cross-package contract tests.
+    "artalized-server",
+    "pytest-xdist>=3.9.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv.sources]
+# Dev-only override for local `uv sync` / `uv run`: resolves the runtime artalized-packs
+# dependency against this checkout's sibling source. uv-only resolver metadata -- hatchling
+# never reads [tool.uv.sources] when building the wheel, so a built distribution still names
+# artalized-packs unconstrained, with no path. A published, checkout-free install supplies the
+# published artalized-packs wheel URL via `--with`. See doc/release.md.
+artalized-packs = { path = "../packs-dist", editable = true }
+# Dev-only override, same rationale as artalized-packs above: resolves the
+# dev-group artalized-mock-agent dependency against this checkout's sibling
+# source so `uv sync` in an isolated `pipeline`-only environment (as CI's
+# per-component job runs it) installs the console script directly.
+artalized-mock-agent = { path = "../mock", editable = true }
+# Dev-only override for the artalized-server dev dependency above, same
+# rationale: resolves against this checkout's sibling source so an isolated
+# `pipeline`-only `uv sync` installs the `artalized-mcp-server` console
+# script directly rather than requiring it pre-published.
+artalized-server = { path = "../server", editable = true }

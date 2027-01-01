@@ -1,0 +1,23 @@
+# E2E scenario for the reference isolated-context constructs
+# (example-isolated-context).
+#
+# Defining constructs: pipeline-level `mcp_servers` / `instruction_files` on an
+# `agent_environment: isolated` pipeline, and a node-level replacement of both.
+# Under the mock binding the pipeline must pass startup validation and both
+# agent nodes must run to completion.
+name: Reference — declared MCP servers and instruction files in an isolated environment
+description: >
+  Triggers example-isolated-context under the mock profile and asserts the
+  inheriting and the replacing agent node complete, and the run completes.
+pipeline: reference:pipelines/example-isolated-context.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: override
+      state: completed
+      timeout_s: 60
+
+  - wait_run_state:
+      state: completed

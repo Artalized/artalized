@@ -1,0 +1,58 @@
+# Failures that master already had when scripts/local_ci.py was introduced (2026-12-24, 87565582a).
+# Only remove entries: fix a new failure instead of listing it (doc/test.md, "Landing").
+mypy-server: artalized_server/audit_patch.py: error: Argument 1 to "_robustness_reason" has incompatible type "list[dict[Any, Any]] | list[Any] | str | dict[str, Any] | None"; expected "dict[str, int]"  [arg-type]
+mypy-server: artalized_server/audit_patch.py: error: Incompatible types in assignment (expression has type "str | None", variable has type "str")  [assignment]
+mypy-server: artalized_server/audit_patch.py: error: Incompatible types in assignment (expression has type "tuple[Any]", variable has type "tuple[()]")  [assignment]
+mypy-server: artalized_server/audit_patch_finding.py: error: Argument 1 to "_document" of "AuditPatchFindings" has incompatible type "dict[Any, Any] | None"; expected "dict[Any, Any]"  [arg-type]
+mypy-server: artalized_server/audit_patch_finding.py: error: Argument 1 to "_execution_showing_the_finding" has incompatible type "dict[Any, Any] | None"; expected "dict[Any, Any]"  [arg-type]
+mypy-server: artalized_server/audit_patch_finding.py: error: Argument 2 to "_patched_sample" has incompatible type "list[dict[Any, Any] | None]"; expected "list[dict[Any, Any]]"  [arg-type]
+mypy-server: artalized_server/audit_patch_finding.py: error: Argument 2 to "_replay_proof" has incompatible type "list[dict[Any, Any] | None]"; expected "list[dict[Any, Any]]"  [arg-type]
+mypy-server: artalized_server/audit_patch_finding.py: error: Incompatible return value type (got "dict[Any, Any] | None", expected "dict[Any, Any]")  [return-value]
+mypy-server: artalized_server/audit_patch_finding.py: error: Item "None" of "PatchableFile | None" has no attribute "kind"  [union-attr]
+mypy-server: artalized_server/audit_patch_finding.py: error: Item "None" of "PatchableFile | None" has no attribute "kind"  [union-attr] #2
+mypy-server: artalized_server/audit_patch_finding.py: error: Item "None" of "PatchableFile | None" has no attribute "pack_path"  [union-attr]
+mypy-server: artalized_server/audit_patch_finding.py: error: Item "None" of "PatchableFile | None" has no attribute "path"  [union-attr]
+mypy-server: artalized_server/audit_patch_finding.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index]
+mypy-server: artalized_server/audit_patch_finding.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #2
+mypy-server: artalized_server/audit_patch_finding.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #3
+mypy-server: artalized_server/audit_patch_finding.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #4
+mypy-server: artalized_server/audit_patch_finding.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #5
+mypy-server: artalized_server/audit_patch_finding.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #6
+mypy-server: artalized_server/audit_patch_finding.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #7
+mypy-server: artalized_server/audit_patch_ledger.py: error: Incompatible types in assignment (expression has type "int | None", variable has type "int")  [assignment]
+mypy-server: artalized_server/audit_patch_ledger.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index]
+mypy-server: artalized_server/audit_patch_ledger.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #2
+mypy-server: artalized_server/audit_patch_ledger.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #3
+mypy-server: artalized_server/audit_patch_ledger.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #4
+mypy-server: artalized_server/audit_patch_nodes.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index]
+mypy-server: artalized_server/audit_patch_proof.py: error: Argument 1 to "_prove_patch" of "AuditPatchProver" has incompatible type "dict[Any, Any] | None"; expected "dict[Any, Any]"  [arg-type]
+mypy-server: artalized_server/audit_patch_proof.py: error: Item "None" of "_Proof | None" has no attribute "unproven"  [union-attr]
+mypy-server: artalized_server/audit_patch_proof.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index]
+mypy-server: artalized_server/audit_patch_proof.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #2
+mypy-server: artalized_server/audit_patch_service.py: error: Argument 1 to "_dispatch_authoring" of "AuditPatchService" has incompatible type "dict[Any, Any] | None"; expected "dict[Any, Any]"  [arg-type]
+mypy-server: artalized_server/audit_patch_service.py: error: Argument 2 to "to_thread" has incompatible type "dict[Any, Any] | None"; expected "dict[Any, Any]"  [arg-type]
+mypy-server: artalized_server/audit_patch_service.py: error: Incompatible return value type (got "dict[Any, Any] | None", expected "dict[Any, Any]")  [return-value]
+mypy-server: artalized_server/audit_patch_service.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index]
+mypy-server: artalized_server/audit_patch_service.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #2
+mypy-server: artalized_server/audit_patch_service.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #3
+mypy-server: artalized_server/deep_audit_service.py: error: Argument 1 to "_dispatch_approved" of "DeepAuditService" has incompatible type "dict[Any, Any] | None"; expected "dict[Any, Any]"  [arg-type]
+mypy-server: artalized_server/deep_audit_service.py: error: Argument 1 to "_workspace_of" of "DeepAuditService" has incompatible type "dict[Any, Any] | None"; expected "dict[Any, Any]"  [arg-type]
+mypy-server: artalized_server/deep_audit_service.py: error: Argument 1 to "approved_nodes" has incompatible type "dict[Any, Any] | None"; expected "dict[Any, Any]"  [arg-type]
+mypy-server: artalized_server/deep_audit_service.py: error: Argument 1 to "create_task" of "AbstractEventLoop" has incompatible type "Awaitable[None]"; expected "Coroutine[Any, Any, Never]"  [arg-type]
+mypy-server: artalized_server/deep_audit_service.py: error: Argument 2 to "to_thread" has incompatible type "dict[Any, Any] | None"; expected "dict[Any, Any]"  [arg-type]
+mypy-server: artalized_server/deep_audit_service.py: error: Incompatible return value type (got "dict[Any, Any] | None", expected "dict[Any, Any]")  [return-value]
+mypy-server: artalized_server/deep_audit_service.py: error: Item "None" of "Any | None" has no attribute "handbook_rule"  [union-attr]
+mypy-server: artalized_server/deep_audit_service.py: error: Item "None" of "Any | None" has no attribute "origin"  [union-attr]
+mypy-server: artalized_server/deep_audit_service.py: error: Item "None" of "Any | None" has no attribute "proposal"  [union-attr]
+mypy-server: artalized_server/deep_audit_service.py: error: Item "None" of "Any | None" has no attribute "reason"  [union-attr]
+mypy-server: artalized_server/deep_audit_service.py: error: Item "None" of "Any | None" has no attribute "severity"  [union-attr]
+mypy-server: artalized_server/deep_audit_service.py: error: Item "None" of "Any | None" has no attribute "verdict"  [union-attr]
+mypy-server: artalized_server/deep_audit_service.py: error: Need type annotation for "task"  [var-annotated]
+mypy-server: artalized_server/deep_audit_service.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index]
+mypy-server: artalized_server/deep_audit_service.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #2
+mypy-server: artalized_server/deep_audit_service.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index] #3
+mypy-server: artalized_server/run_fix_helper.py: error: "list?[artalized_server.state.PipelineRecord]" has no attribute "__iter__" (not iterable)  [attr-defined]
+mypy-server: artalized_server/run_fix_helper.py: error: Argument 1 to "create_task" of "AbstractEventLoop" has incompatible type "object"; expected "Coroutine[Any, Any, Never]"  [arg-type]
+mypy-server: artalized_server/run_fix_helper.py: error: Need type annotation for "task"  [var-annotated]
+mypy-cli: artalized_cli/commands/project.py: error: Argument "expected_types" to "request" of "RequestCapableClient" has incompatible type "set[str]"; expected "list[str] | tuple[str, ...]"  [arg-type]
+mypy-cli: artalized_cli/server_updates.py: error: Incompatible types in assignment (expression has type "tuple[Path]", variable has type "tuple[Path, Path]")  [assignment]

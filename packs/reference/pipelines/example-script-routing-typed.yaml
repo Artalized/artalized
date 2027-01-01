@@ -1,0 +1,81 @@
+# Reference pack example -- a script node that routes on its exit code and returns typed
+# outputs in the same node (REQ-PIPELINE-126).
+#
+# `outputs:` carries the REQ-PIPELINE-020 routing block (`mode`, `map`, `default`) and the
+# REQ-PIPELINE-034 typed output schema side by side: `mode` marks the routing block, and
+# every other key is a typed output of the same node. The exit code selects which
+# consumer runs; the typed values reach any consumer as `${nodes.verify.<key>}` with no
+# stdout parsing.
+#
+# Topology:
+#
+#   [start:begin] --> [verify] --passed------> [on_passed]
+#                         |
+#                         +----needs_work----> [on_needs_work]
+#
+# Behaviour (deterministic, no model call):
+#   1. [verify]        -- exits 3 and writes `count` and `summary` as typed outputs.
+#   2. [on_needs_work] -- runs (exit 3 maps to `needs_work`), reads both typed values.
+#                         An exit code the map does not declare fails the node.
+#      [on_passed]     -- does not run.
+#
+# Change the exit code to 0 and [on_passed] runs instead.
+#
+# Nodes used:
+#   start, script (routing block + typed outputs), script (consumers)
+
+pipeline:
+  id: example-script-routing-typed
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a script node routing on exit code with typed outputs.'
+  keywords:
+    - reference
+    - example
+    - script
+    - routing
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 4fb4c540-7520-4ba8-9f95-c837dad1d82c
+      type: start
+      run_lane: main
+
+    verify:
+      uuid: a074d696-72a7-4090-b198-33f5d4ea61d4
+      type: script
+      label: Verify
+      script: |
+        printf '{"count": 2, "summary": "two checks need work"}' > "$ARTALIZED_OUTPUT_FILE"
+        exit 3
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        mode: return_code
+        map:
+          "0": passed
+          "3": needs_work
+        count:
+          type: number
+        summary:
+          type: string
+
+    on_passed:
+      uuid: 59656cac-d33a-48b0-8884-c72b3ec1d07b
+      type: script
+      label: On passed
+      script: echo "[example-script-routing-typed] passed"
+      input:
+        route: "${nodes.verify.passed}"
+
+    on_needs_work:
+      uuid: dc73cb38-eaad-43c2-b581-082b1d1420bf
+      type: script
+      label: On needs work
+      result: true
+      script: echo "[example-script-routing-typed] needs work -- $ARTALIZED_INPUT_count -- $ARTALIZED_INPUT_summary"
+      input:
+        route: "${nodes.verify.needs_work}"
+        count: "${nodes.verify.count}"
+        summary: "${nodes.verify.summary}"

@@ -1,0 +1,69 @@
+# Demo pipeline -- a proven watchdog repair starts its patch integration (REQ-PIPELINE-123).
+#
+# End-to-end scenario for the pipeline-level `watchdog.integration` field, distinct from the
+# single-construct reference `example-watchdog-integration`: the failing `deploy` node is repaired
+# by a bound repair PIPELINE (`reference:example-watchdog-finding-patch`), which publishes a patched
+# copy of the script and a repair finding. The patched re-run passes, so the repair is proven and the
+# engine records `repair_finding` on the recovered node run. Once the run has ended, the server
+# starts `reference:example-watchdog-integrate` -- the stand-in for the production
+# `acme-ops:patch-integration` -- as a run of its own with the finding.
+#
+# Two switches decide whether that integration run starts:
+#   1. this block's `integration:` field (the pipeline author names the pipeline), and
+#   2. the operator setting `"watchdog_integration": true` in `.artalized/server.json`, off by
+#      default. With it off the recovered node run says the integration was not started and why.
+# Trusted development only: the production integration merges into real remotes.
+#
+# Topology:
+#
+#   [main] --> [prepare] --> [deploy] --> [announce]
+#                             (fails, repaired and proven; after the run ends the
+#                              server starts example-watchdog-integrate)
+#
+# Run `python3 demo/scripts/watchdog_integration_demo.py` against a running demo server to trigger
+# the scenario and print the recovered node's integration line. See doc/demo.md.
+#
+# The reference pack is installed in the demo workspace (demo/setup.sh), which is where the bound
+# repair and integration pipelines and the repaired script `flaky-deploy.sh` come from.
+
+pipeline:
+  id: agent-watchdog-integration
+  pack: artalized/demo
+  binding_profile: mock
+  user_invocable: true
+
+  watchdog:
+    pipeline: reference:example-watchdog-finding-patch
+    integration: reference:example-watchdog-integrate
+    max_attempts: 1
+
+  nodes:
+    main:
+      uuid: fdad400c-22bb-4fdc-955a-a5d661b3f5a6
+      type: start
+      run_lane: main
+
+    prepare:
+      outputs:
+        output: "stdout"
+      uuid: b09c1669-5a94-41b1-a365-144fcc477f9f
+      type: script
+      script: echo "[agent-watchdog-integration] prepare -- always succeeds"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    deploy:
+      outputs:
+        output: "stdout"
+      uuid: 4d7397eb-8cbe-4bee-8e5d-c7099b9b2f84
+      type: script
+      script: reference:scripts/flaky-deploy.sh
+      input:
+        upstream_output: "${nodes.prepare.output}"
+
+    announce:
+      uuid: f059bceb-6c86-44c1-8b8c-d34fd6ba27f7
+      type: script
+      script: echo "[agent-watchdog-integration] announce -- reached because the repaired deploy succeeded"
+      input:
+        upstream_output: "${nodes.deploy.output}"

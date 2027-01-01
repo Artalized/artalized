@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "title": "Artalized state probe result",
+  "description": "The one JSON document a pipeline's `state_probe:` script prints (REQ-PIPELINE-136). For the nodes of the pipeline's own scope it reports done (with the outputs that reconstruct the node and at least one item of evidence), not_done or undecided, and lists artifacts that contradict each other. A node the probe does not list is undecided.",
+  "type": "object",
+  "required": ["schema_version", "nodes"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1, "description": "Version of this schema." },
+    "nodes": {
+      "type": "object",
+      "description": "Per node id of the pipeline's own scope, where the node's work stands.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["state"],
+        "additionalProperties": false,
+        "properties": {
+          "state": { "enum": ["done", "not_done", "undecided"] },
+          "outputs": {
+            "type": "object",
+            "description": "The values that reconstruct a done node, keyed by its declared output keys."
+          },
+          "evidence": {
+            "type": "array",
+            "description": "What shows the node is done. The engine verifies a file, a git ref and a commit; other kinds are recorded as unverified.",
+            "items": {
+              "type": "object",
+              "required": ["kind", "locator"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "type": "string", "minLength": 1 },
+                "locator": { "type": "string", "minLength": 1 },
+                "note": { "type": "string" }
+              }
+            }
+          }
+        },
+        "if": { "properties": { "state": { "const": "done" } } },
+        "then": { "required": ["outputs", "evidence"], "properties": { "evidence": { "minItems": 1 } } }
+      }
+    },
+    "contradictions": {
+      "type": "array",
+      "description": "Artifacts that contradict each other, each naming the nodes concerned and a statement.",
+      "items": {
+        "type": "object",
+        "required": ["nodes", "statement"],
+        "additionalProperties": false,
+        "properties": {
+          "nodes": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+          "statement": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "fixture": {
+    "source": "claude-code result event, exit 1, is_error true"
+  },
+  "failure_reason": "Agent node 'draft' exited with code 1: {\"type\":\"result\",\"subtype\":\"success\",\"is_error\":true,\"result\":\"Invalid API key \u00b7 Please run /login\"}",
+  "expected_class": "assistant_login_missing"
+}

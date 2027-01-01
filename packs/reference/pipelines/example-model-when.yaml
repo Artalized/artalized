@@ -1,0 +1,47 @@
+# Reference pack example — the `model_when:` field in isolation (REQ-PIPELINE-095).
+#
+#   begin --> classify (says 'small') --> review (model: opus, or haiku for 'small')
+#
+# `review` is one node. Its tier is picked when it is dispatched, from what
+# `classify` recorded, so a step that needs a cheaper model for one kind of
+# work does not have to be written twice. Under the mock binding no model is
+# called: the run exercises the declaration and its startup validation.
+
+pipeline:
+  id: example-model-when
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a model chosen by an earlier node.'
+  keywords:
+    - reference
+    - example
+    - model
+    - condition
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 4dd9cfa3-16c4-48ef-8397-355619046c11
+      type: start
+      run_lane: main
+
+    classify:
+      uuid: 771b376d-673c-45dc-aab7-15912860782a
+      type: script
+      script: echo small
+      outputs:
+        size: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    review:
+      uuid: 250daad8-bf6b-4461-897e-6ca02cd4dbf8
+      type: agent
+      contract: example-analyse
+      model: opus
+      model_when:
+        when: "nodes.classify.size == 'small'"
+        model: haiku
+      result: true
+      input:
+        text: "${nodes.classify.size}"

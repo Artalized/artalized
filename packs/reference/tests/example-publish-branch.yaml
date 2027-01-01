@@ -1,0 +1,50 @@
+# E2E scenario for the reference origin-access capabilities (example-publish-branch).
+#
+# Defining construct: `capabilities.publish_branch` and `capabilities.fetch_origin`. Asserts the
+# declaring node publishes its one branch to the workspace origin through the engine's git broker,
+# the node that declared nothing is refused with a named message, and the read-only node sees only
+# the published branch. Needs the demo workspace origin that demo/setup.sh configures (a local
+# bare repository), so it runs offline.
+name: Reference — node publishes its own branch through the git broker
+description: >
+  Triggers example-publish-branch and asserts the granted node published its branch, the
+  undeclared node was refused naming the missing declaration, and the fetch-only node lists
+  only the published branch on the origin.
+pipeline: .artalized/prefabs/reference/pipelines/example-publish-branch.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: granted
+      state: completed
+      timeout_s: 60
+
+  - assert_output:
+      node: granted
+      contains: "[granted] published reference-publish-branch"
+
+  - wait_state:
+      node: undeclared
+      state: completed
+      timeout_s: 60
+
+  - assert_output:
+      node: undeclared
+      contains: "[undeclared] refused:"
+
+  - assert_output:
+      node: undeclared
+      contains: "capabilities.publish_branch"
+
+  - wait_state:
+      node: verify
+      state: completed
+      timeout_s: 60
+
+  - assert_output:
+      node: verify
+      contains: "refs/heads/reference-publish-branch"
+
+  - wait_run_state:
+      state: completed

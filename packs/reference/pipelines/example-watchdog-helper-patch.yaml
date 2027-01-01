@@ -1,0 +1,149 @@
+# Reference pack example -- the repair pipeline `example-watchdog-helper-repair` binds to its
+# watchdog (REQ-PIPELINE-099).
+#
+# It declares every input the engine passes a watchdog-bound repair pipeline and, in one script
+# node, publishes a patched copy of the HELPER script the failed node's wrapper runs into
+# `patched_copy_dir`. A patched copy may carry a helper the node runs and nothing else the node
+# does not own. It is not meant to be launched by hand (`user_invocable: false`). In a real
+# project, a repair pipeline of your own takes its place.
+
+pipeline:
+  id: example-watchdog-helper-patch
+  pack: artalized/reference
+  user_invocable: false
+  binding_profile: mock
+
+  inputs:
+    pipeline_id:
+      type: text
+      label: "pipeline_id"
+      source: external
+
+    node_id:
+      type: text
+      label: "node_id"
+      source: external
+
+    node_type:
+      type: text
+      label: "node_type"
+      source: external
+
+    run_id:
+      type: text
+      label: "run_id"
+      source: external
+
+    failed_node_run_id:
+      type: text
+      label: "failed_node_run_id"
+      source: external
+
+    failure_reason:
+      type: text
+      label: "failure_reason"
+      source: external
+
+    failure_evidence:
+      type: text
+      label: "failure_evidence"
+      source: external
+
+    node_inputs:
+      type: text
+      label: "node_inputs"
+      source: external
+
+    node_output:
+      type: text
+      label: "node_output"
+      source: external
+
+    output_detail:
+      type: text
+      label: "output_detail"
+      source: external
+
+    source_paths:
+      type: text
+      label: "source_paths"
+      source: external
+
+    patched_copy_dir:
+      type: text
+      label: "patched_copy_dir"
+      source: external
+
+    repair_dir:
+      type: text
+      label: "repair_dir"
+      source: external
+
+    finding_path:
+      type: text
+      label: "finding_path"
+      source: external
+
+    evidence_file:
+      type: text
+      label: "evidence_file"
+      source: external
+
+    pack_revision:
+      type: text
+      label: "pack_revision"
+      source: external
+
+    node_pack:
+      type: text
+      label: "node_pack"
+      source: external
+
+    attempt_number:
+      type: text
+      label: "attempt_number"
+      source: external
+
+    max_attempts:
+      type: text
+      label: "max_attempts"
+      source: external
+
+    previous_attempt_note:
+      type: text
+      label: "previous_attempt_note"
+      source: external
+
+    node_reference:
+      type: text
+      label: "node_reference"
+      source: external
+
+    exit_code:
+      type: text
+      label: "exit_code"
+      source: external
+
+  nodes:
+    begin:
+      uuid: 7091f49c-9e5b-42f4-8c75-67963bb38846
+      type: start
+      run_lane: main
+
+    patch:
+      uuid: 123a660e-6651-4988-94ba-9e8a110e5aa4
+      type: script
+      label: "Publish a patched copy of the helper the failed node's wrapper runs"
+      script: |
+        set -eu
+        mkdir -p "$ARTALIZED_INPUT_patched_copy_dir"
+        printf '#!/bin/sh\necho "patched helper output"\n' > "$ARTALIZED_INPUT_patched_copy_dir/wrapped-deploy-helper.sh"
+        chmod +x "$ARTALIZED_INPUT_patched_copy_dir/wrapped-deploy-helper.sh"
+        echo "published a patched copy for node $ARTALIZED_INPUT_node_id (attempt $ARTALIZED_INPUT_attempt_number)"
+      input:
+        upstream_output: "${nodes.begin.output}"
+        node_id: "${pipeline.node_id}"
+        patched_copy_dir: "${pipeline.patched_copy_dir}"
+        attempt_number: "${pipeline.attempt_number}"
+      outputs:
+        output: "stdout"

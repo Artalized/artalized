@@ -1,0 +1,65 @@
+# Reference pack example -- single-shot prompt-caching decision in isolation
+# (REQ-PIPELINE-091).
+#
+# The engine disables prompt caching for an agent node it can prove makes
+# exactly one model call: a cache write that is never read back costs more
+# than plain input. Nothing is declared on the node -- the decision is
+# derived at startup from existing fields and the pipeline's session graph.
+#
+#   begin --> single_shot  (tools: [], interpolated input, no outputs)
+#         \-> multi_turn   (same prompt and input, but full tool set and a
+#                           read_input round trip)
+#
+# - `single_shot` qualifies: an explicitly empty `tools: []`, fresh context,
+#   not interactive, no declared outputs, its only input delivered through
+#   `interpolate_inputs: true`, no node-level `cache_ttl`, and no node resumes
+#   or reviews its session. Its `claude` subprocess is spawned with
+#   `DISABLE_PROMPT_CACHING=1`.
+# - `multi_turn` does not qualify (tools omitted, input fetched via
+#   `read_input`), so caching stays on exactly as before.
+#
+# Scope under `binding_profile: mock`: the mock agent spawns no `claude`
+# subprocess, so the mock run shows only the classification, as an engine log
+# line naming `single_shot` ("Prompt caching disabled for agent node
+# single_shot: single-shot ..."). On the `default` binding, compare the two
+# nodes' `usage_cache_creation_tokens` / `usage_cache_read_tokens`: zero on
+# `single_shot`, non-zero on `multi_turn`. See doc/nodes/agent.md's
+# "When prompt caching is disabled (single-shot nodes)" and doc/demo.md.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-single-shot-caching
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the single-shot prompt-caching decision.'
+  keywords:
+    - reference
+    - example
+    - single shot
+    - caching
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 03ca7129-0988-4944-8c6d-201aee73cc65
+      type: start
+      run_lane: main
+
+    single_shot:
+      uuid: 67023dea-12ae-45d5-898c-3cd4af7cccbd
+      type: agent
+      prompt: "Summarise the text below in exactly one sentence."
+      tools: []
+      interpolate_inputs: true
+      input:
+        text: "${nodes.begin.output}"
+      result: true
+
+    multi_turn:
+      uuid: 3769cd40-347d-4bff-a827-b9f991135e21
+      type: agent
+      prompt: "Summarise the text below in exactly one sentence."
+      input:
+        text: "${nodes.begin.output}"
+      result: true

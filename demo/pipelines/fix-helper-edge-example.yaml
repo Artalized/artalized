@@ -1,0 +1,35 @@
+# Demo target for the Editor Fix Helper, invalid-edge-target class (REQ-UI-104).
+#
+# This file is deliberately NOT registered with the server: `finish` reads
+# a reference to the missing node `ghost` and no node named `ghost` exists, so startup
+# validation (and the pipeline reviewer) report "references unknown node" as a
+# fatal finding -- the finding tile the editor offers the helper on. demo/setup.sh
+# copies it into .artalized/pipelines/ and
+# demo/scripts/editor_fix_helper_demo.py --class edge hands the finding to the
+# `editor-fix-helper` pipeline, whose mock propose step points the reference at
+# the start node `begin`.
+#
+# `user_invocable: false` keeps it out of the demo launcher and out of the
+# stub-run guard that exercises every launchable demo pipeline: it cannot run,
+# by design.
+
+pipeline:
+  id: fix-helper-edge-example
+  pack: artalized/demo
+  user_invocable: false
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: f1c0de00-0011-4a5b-8c6d-7e8f90123456
+      type: start
+      run_lane: main
+
+    finish:
+      uuid: f1c0de00-0012-4a5b-8c6d-7e8f90123456
+      type: script
+      script: echo "[fix-helper-edge-example] finish ran"
+      input:
+        upstream_output: "${nodes.ghost.output}"
+      outputs:
+        output: stdout

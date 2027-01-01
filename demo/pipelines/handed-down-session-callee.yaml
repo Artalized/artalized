@@ -1,0 +1,47 @@
+# Demo sub-pipeline — the receiving half of `handed-down-session.yaml`
+# (REQ-PIPELINE-079). Invoked by that pipeline's `sub` node; not a
+# user-facing scenario on its own (`user_invocable: false`, mirroring
+# `sub-validate.yaml`'s convention).
+#
+# A dedicated callee rather than extending `sub-validate.yaml`: that
+# pipeline is also the reference pack's plain-nested-pipeline target
+# (`example-pipeline-nested`) and the subpipeline I/O boundary's target
+# (`example-subpipeline-io`), neither of which declares a session, so adding
+# one here would change its behaviour under those two unrelated scenarios.
+#
+# Declares a pipeline-level `session` input, consumed by `step` via
+# `base_session: inputs.caller_session` -- resuming the caller's `plan`
+# session rather than starting a fresh one inside this sub-run.
+#
+# This pipeline is part of the demo project (artalized/demo). It is copied
+# into the demo workspace by demo/setup.sh and registered by demo/register.sh
+# alongside `handed-down-session.yaml`.
+
+pipeline:
+  id: handed-down-session-callee
+  pack: artalized/demo
+  user_invocable: false
+  # Declared here (not only inherited from the caller): absent a trigger-time
+  # override, a nested run resolves the CALLEE's own declared profile, not
+  # the caller's, so this also lets the pipeline stub-run standalone (the CI
+  # enumeration gate, REQ-PIPELINE-071 AC-009, covers every shipped pipeline
+  # on its own, not only reachable through the nested-run boundary).
+  binding_profile: mock
+
+  inputs:
+    caller_session:
+      type: session
+      source: caller
+      label: "Session handed down from the caller"
+
+  nodes:
+    step:
+      uuid: 45e11878-b22d-4160-bc4d-d820a95f0fd6
+      type: agent
+      contract: narrate
+      context: shared
+      base_session: inputs.caller_session
+      label: "Apply (resumes plan's handed-down session)"
+      result: true
+      input:
+        text: "apply the plan, resuming the caller's handed-down session"

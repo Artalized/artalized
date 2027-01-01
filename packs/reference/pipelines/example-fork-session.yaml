@@ -1,0 +1,90 @@
+# Reference pack example — engine-controlled agent sessions (REQ-PIPELINE-083).
+#
+# Isolates the three session-control constructs together, because they are
+# designed to be used together:
+#
+#   begin --> base --> reviews (fan-out: design, tests) --> review --> sync --> summary
+#                 \_______________ fork ___________________/                     |
+#                  \____________________________ fork ___________________________/
+#
+# - `context: fork` + `base_session: base`: every `review` branch and the
+#   `summary` start from a COPY of `base`'s recorded session and leave `base`
+#   untouched. Concurrent branches may fork one base (a `shared` base named by
+#   two concurrent nodes is refused at startup, because they would race to
+#   extend it). A branch must name its base: its first upstream is the fan-out
+#   node, which records no session.
+# - `agent_environment: isolated`: no node loads the workspace's or user's
+#   CLAUDE.md / CLAUDE.local.md, rules, plugins or MCP servers -- a node's
+#   context is exactly what this pipeline declares.
+# - `tools:`: each agent node declares the built-in tools it may use; they are
+#   its only built-ins and are pre-allowed, independent of workspace settings.
+#
+# Scope under `binding_profile: mock`: the mock agent runs no real session and
+# takes no CLI flags, so this run proves the declarations and their startup
+# validation, not a forked transcript -- a fork on a stand-in AI tool proceeds
+# without a base session by design. Switch to the `default` binding (ai_tool
+# `claude`) to see forks, isolation and the tool set applied to real sessions.
+
+pipeline:
+  id: example-fork-session
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: engine-controlled forked agent sessions.'
+  keywords:
+    - reference
+    - example
+    - fork
+    - session
+  binding_profile: mock
+  agent_environment: isolated
+
+  nodes:
+    begin:
+      uuid: c0763cd2-1ff7-491d-ba42-f3ed4de31944
+      type: start
+      run_lane: main
+
+    base:
+      uuid: f47ef447-230a-41ba-b7e3-a308cf693be7
+      type: agent
+      contract: example-analyse
+      tools: [Read]
+      input:
+        text: "${nodes.begin.output}"
+
+    reviews:
+      uuid: c47ee554-f79c-416a-a66c-4f800200a7fd
+      type: fan-out
+      items:
+        - design
+        - tests
+      input:
+        upstream_output: "${nodes.base.output}"
+
+    review:
+      uuid: 2f677d24-67c3-4c4e-ad4d-84291f334aca
+      type: agent
+      contract: example-analyse
+      context: fork
+      base_session: base
+      tools: [Read]
+      input:
+        text: "${nodes.reviews.output}"
+        item: "${item.value}"
+
+    sync:
+      uuid: 511d8540-346e-439b-969b-87b55c0bedc9
+      type: merge
+      input:
+        upstream_output: "${nodes.review.output}"
+
+    summary:
+      uuid: 7fbcae6b-54f7-4ef6-9265-6d54ad26e379
+      type: agent
+      contract: example-analyse
+      context: fork
+      base_session: base
+      tools: [Read]
+      result: true
+      input:
+        text: "${nodes.sync.output}"

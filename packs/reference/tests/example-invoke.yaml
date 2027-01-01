@@ -1,0 +1,38 @@
+# E2E scenario for the reference invoke-args construct (example-invoke).
+#
+# Defining construct: the `invoke:` CLI-args template (`{name}` scalar
+# interpolation and `{name[*]}` list expansion) plus the
+# `outputs.<name>: "stdout"` shorthand (REQ-PIPELINE-034 AC-002/AC-003/AC-005).
+# Asserts the rendered argv reaches the script and the downstream consumer
+# receives it via the typed-output channel, with the run completing.
+name: Reference — invoke args template
+description: >
+  Triggers example-invoke and asserts the rendered `--branch main --file
+  a.txt --file b.txt` argv is visible on the render node's captured output
+  (the "stdout" shorthand) and the downstream consumer completes after
+  referencing it, with the run completing.
+pipeline: reference:pipelines/example-invoke.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: render
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: render
+      contains: "--branch main --file a.txt --file b.txt"
+
+  - wait_state:
+      node: consume
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: consume
+      contains: "rendered args"
+
+  - wait_run_state:
+      state: completed

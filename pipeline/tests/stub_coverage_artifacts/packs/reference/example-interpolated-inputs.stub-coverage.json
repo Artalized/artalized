@@ -1,0 +1,15 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "default": {
+      "expected_terminals": [
+        "summarise_interpolated",
+        "summarise_read_input"
+      ],
+      "forced_node": "",
+      "forced_value": ""
+    }
+  },
+  "pipeline": "example-interpolated-inputs"
+}

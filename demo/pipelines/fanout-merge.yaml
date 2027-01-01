@@ -1,0 +1,81 @@
+# Demo pipeline — static fan-out with per-branch scope and explicit aggregation.
+#
+# Topology:
+#
+#   [start:main]
+#        │
+#        ▼
+#   [regions (fan-out: us-east, eu-west, ap-south)]
+#        │  one branch per region; each branch runs `assess` in an isolated
+#        │  nodes.<fanout>.branches.<i> subscope
+#        ▼
+#   [assess (script, interior)]  ── per-branch: reads ${item.value}, emits a line
+#        │
+#        ▼
+#   [sync (merge)]  ── barrier: waits for every branch to reach a terminal state
+#        │
+#        ▼
+#   [report (script)]  ── reads ${nodes.regions.assessments}, the aggregated list
+#
+# Demonstrates the fan-out per-branch scope and explicit aggregation contract:
+#
+#   - Each branch runs the interior `assess` node in its own variable subscope,
+#     so `${item.value}` resolves to that branch's region and inner short IDs do
+#     not collide across branches.
+#   - The `regions` fan-out declares an `outputs:` aggregation block. The `[]`
+#     suffix means "collect this inner-node output across all branches into a
+#     list, preserving branch order". Here `assessments` collects every branch's
+#     `assess` output.
+#   - `report` sits outside the fan-out and reads the aggregated output via the
+#     parent-side reference `${nodes.regions.assessments}`. A direct reference to
+#     the inner `assess` node from outside the fan-out is rejected at startup;
+#     the aggregated output is the only supported cross-boundary channel.
+#   - The `sync` merge stays a pure synchronisation barrier and carries no
+#     aggregation behaviour.
+
+pipeline:
+  id: fanout-merge
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: f6a7b8c9-d0e1-4f2a-3b4c-d5e6f7a8b9c0
+      type: start
+      run_lane: main
+
+    regions:
+      uuid: a7b8c9d0-e1f2-4a3b-4c5d-e6f7a8b9c0d1
+      type: fan-out
+      items:
+        - us-east
+        - eu-west
+        - ap-south
+      outputs:
+        assessments: "${nodes.assess.output}[]"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    assess:
+      uuid: d0e1f2a3-b4c5-4d6e-7f8a-b9c0d1e2f3a4
+      type: script
+      script: demo/scripts/assess_region.py
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.regions.output}"
+        region: "${item.value}"
+
+    sync:
+      uuid: b8c9d0e1-f2a3-4b4c-5d6e-f7a8b9c0d1e2
+      type: merge
+      input:
+        upstream_output: "${nodes.assess.output}"
+
+    report:
+      uuid: c9d0e1f2-a3b4-4c5d-6e7f-a8b9c0d1e2f3
+      type: script
+      script: demo/scripts/summarize_assessments.py
+      input:
+        upstream_output: "${nodes.sync.output}"
+        summary: "${nodes.regions.assessments}"

@@ -1,0 +1,23 @@
+# E2E scenario for the reference session-control constructs (example-fork-session).
+#
+# Defining constructs: `context: fork` with `base_session`, concurrent fan-out
+# branches forking one base, `agent_environment: isolated`, and node `tools:`.
+# Under the mock binding the pipeline must pass startup validation -- a shared
+# base named by the concurrent branches would be refused there -- and every
+# fork must run to completion even though the mock agent records no session.
+name: Reference — forked agent sessions in an isolated environment
+description: >
+  Triggers example-fork-session under the mock profile and asserts both forked
+  fan-out branches and the forked summary complete, and the run completes.
+pipeline: reference:pipelines/example-fork-session.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: summary
+      state: completed
+      timeout_s: 60
+
+  - wait_run_state:
+      state: completed

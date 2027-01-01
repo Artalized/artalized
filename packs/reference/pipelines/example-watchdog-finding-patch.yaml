@@ -1,0 +1,156 @@
+# Reference pack example -- the repair pipeline `example-watchdog-integration` binds to its
+# watchdog (REQ-PIPELINE-123).
+#
+# Identical to `example-watchdog-patch` except that its script also writes a minimal repair
+# finding to `finding_path`, which is what makes the repair "proven" and lets the engine mark it
+# for integration. The finding is NOT a full one: it carries only `schema_version`, the node and
+# run identity and a summary, enough for the stand-in integration pipeline
+# (`example-watchdog-integrate`); a full finding is described in doc/repair-finding.md. It is not
+# meant to be launched by hand (`user_invocable: false`). In a real project, a repair pipeline of
+# your own takes its place.
+
+pipeline:
+  id: example-watchdog-finding-patch
+  pack: artalized/reference
+  user_invocable: false
+  binding_profile: mock
+
+  inputs:
+    pipeline_id:
+      type: text
+      label: "pipeline_id"
+      source: external
+
+    node_id:
+      type: text
+      label: "node_id"
+      source: external
+
+    node_type:
+      type: text
+      label: "node_type"
+      source: external
+
+    run_id:
+      type: text
+      label: "run_id"
+      source: external
+
+    failed_node_run_id:
+      type: text
+      label: "failed_node_run_id"
+      source: external
+
+    failure_reason:
+      type: text
+      label: "failure_reason"
+      source: external
+
+    failure_evidence:
+      type: text
+      label: "failure_evidence"
+      source: external
+
+    node_inputs:
+      type: text
+      label: "node_inputs"
+      source: external
+
+    node_output:
+      type: text
+      label: "node_output"
+      source: external
+
+    output_detail:
+      type: text
+      label: "output_detail"
+      source: external
+
+    source_paths:
+      type: text
+      label: "source_paths"
+      source: external
+
+    patched_copy_dir:
+      type: text
+      label: "patched_copy_dir"
+      source: external
+
+    repair_dir:
+      type: text
+      label: "repair_dir"
+      source: external
+
+    finding_path:
+      type: text
+      label: "finding_path"
+      source: external
+
+    evidence_file:
+      type: text
+      label: "evidence_file"
+      source: external
+
+    pack_revision:
+      type: text
+      label: "pack_revision"
+      source: external
+
+    node_pack:
+      type: text
+      label: "node_pack"
+      source: external
+
+    attempt_number:
+      type: text
+      label: "attempt_number"
+      source: external
+
+    max_attempts:
+      type: text
+      label: "max_attempts"
+      source: external
+
+    previous_attempt_note:
+      type: text
+      label: "previous_attempt_note"
+      source: external
+
+    node_reference:
+      type: text
+      label: "node_reference"
+      source: external
+
+    exit_code:
+      type: text
+      label: "exit_code"
+      source: external
+
+  nodes:
+    begin:
+      uuid: 634c319f-577f-437e-b41e-7a46b0bbeee2
+      type: start
+      run_lane: main
+
+    patch:
+      uuid: da39250d-e02b-469c-b230-df83581853c6
+      type: script
+      label: "Publish a patched copy of the failed node's script"
+      script: |
+        set -eu
+        mkdir -p "$ARTALIZED_INPUT_patched_copy_dir"
+        printf '#!/bin/sh\necho "patched deploy output"\n' > "$ARTALIZED_INPUT_patched_copy_dir/flaky-deploy.sh"
+        chmod +x "$ARTALIZED_INPUT_patched_copy_dir/flaky-deploy.sh"
+        mkdir -p "$(dirname "$ARTALIZED_INPUT_finding_path")"
+        printf '{"schema_version": 2, "node_id": "%s", "run_id": "%s", "summary": "reference stand-in finding"}\n' \
+          "$ARTALIZED_INPUT_node_id" "$ARTALIZED_INPUT_run_id" > "$ARTALIZED_INPUT_finding_path"
+        echo "published a patched copy and a finding for node $ARTALIZED_INPUT_node_id (attempt $ARTALIZED_INPUT_attempt_number)"
+      input:
+        upstream_output: "${nodes.begin.output}"
+        node_id: "${pipeline.node_id}"
+        patched_copy_dir: "${pipeline.patched_copy_dir}"
+        finding_path: "${pipeline.finding_path}"
+        run_id: "${pipeline.run_id}"
+        attempt_number: "${pipeline.attempt_number}"
+      outputs:
+        output: "stdout"

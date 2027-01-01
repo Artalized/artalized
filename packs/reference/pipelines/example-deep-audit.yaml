@@ -1,0 +1,112 @@
+# Reference pack example -- the target of a deep audit (REQ-PIPELINE-152), on the mock binding.
+#
+# The deep audit has an auditor model judge chosen nodes of a pipeline from its
+# recorded runs, after the user approves a plan with a cost estimate and a token
+# cap (`artalized deep-audit plan example-deep-audit --suspects`, then
+# `deep-audit approve <plan-id> [--drop <node>] [--cap <tokens>]`, then
+# `deep-audit show <plan-id>`). The plan is built from history with no model call,
+# nothing is re-executed and the audit is a run of its own (the
+# `artalized/run-auditor` pipeline), so its token cost is reported apart from the
+# audited runs'. This pipeline defines no audit construct of its own: it gives the
+# audit something deterministic to read, with no live LLM.
+#
+# Topology:
+#
+#   [begin] -> [fetch] -> [draft] -> [check:pipeline noop:test] -> [report]
+#              (fails,     (agent,      (nested sub-run, its nodes
+#               recovered   final_       are audited like the
+#               by the      message)     top-level ones)
+#               Agent
+#               Watchdog)
+#
+# What the deep audit shows on it:
+#   - The run-auditor's mock workflow places a finding by an `audit-demo-<scope>`
+#     marker in the audited node's recorded input (a node id is lower-snake-case, so
+#     it cannot hold one; the audit item carries the node's recorded inputs). An
+#     unmarked node is a `pass`.
+#   - `fetch` fails terminally and the pipeline-level `watchdog:` block recovers
+#     it, so the robustness scope has a watchdog recovery to evaluate; its input
+#     carries the robustness marker.
+#   - `draft` carries the intent, correctness, efficiency and fit markers, so it
+#     yields one `finding` for each of those scopes. Efficiency is judged only
+#     against measured history: the node's definition must be recorded
+#     `[server] analytics_min_sample` times (default 5). Below that the plan shows
+#     the scope as not judged and its verdict reads `unauditable` (insufficient
+#     history). The demo's `demo/init.sh` records that history by running the
+#     pipeline.
+#   - The auditor holds one agent session per node, judging the scopes of its
+#     chosen executions at once; its token cost is the node's (none on the mock
+#     binding, which reports no usage).
+#   - `check` invokes `noop:test` as a nested sub-run; its nodes have recorded
+#     executions the audit can choose like any other node's.
+#   - A node whose definition already has a verdict is not planned again unless
+#     `--rejudge <node>` names it.
+#
+# Handbook choices (doc/pipeline-authoring.md):
+# - Node type selection: `script` for the deterministic steps, `agent` for the one
+#   node that needs judgement, `pipeline` to reuse an existing pipeline.
+# - Session mode: `context: fresh` (the default) -- no later node needs `draft`'s session.
+# - Agent session context: the engine's isolated environment applies, and the
+#   contract declares no tools.
+# - Output delivery: `final_message` -- two small typed outputs and no tool use.
+#
+# `binding_profile: mock` keeps the pipeline on its scripted mock workflows, so it
+# runs out of the box; the auditor runs under the same profile.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-deep-audit
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the target of a deep audit on the mock binding.'
+  keywords:
+    - reference
+    - example
+    - audit
+    - deep audit
+  binding_profile: mock
+
+  watchdog:
+    skill: mock:example-agent-watchdog-recovery
+    enabled: true
+    max_attempts: 1
+
+  nodes:
+    begin:
+      uuid: 9f8ac014-58a8-43f5-bafb-e38602211dde
+      type: start
+      run_lane: main
+
+    fetch:
+      uuid: c9e1a1d6-80d0-46a9-a1e9-917489192525
+      type: script
+      script: exit 2
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+        audit_marker: "audit-demo-robustness"
+
+    draft:
+      uuid: 5e617631-102f-4d1c-bbd4-397c899b6cce
+      type: agent
+      contract: example-final-message-summary
+      output_delivery: final_message
+      input:
+        upstream_output: "${nodes.fetch.output}"
+        text: "audit-demo-intent audit-demo-correctness audit-demo-efficiency audit-demo-fit: summarise the fetched report in one sentence"
+
+    check:
+      uuid: bc07b0aa-cacc-4188-ad2a-0cada0de6672
+      type: pipeline
+      pipeline: noop:test
+      input:
+        upstream_output: "${nodes.draft.summary}"
+
+    report:
+      uuid: 7606d888-699c-4e30-9a87-9ae7dba7649e
+      type: script
+      script: echo "[example-deep-audit] run finished; a deep audit reads it from the recorded history"
+      input:
+        upstream_output: "${nodes.check.output}"

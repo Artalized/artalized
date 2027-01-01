@@ -1,0 +1,35 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "route_push_approval=approval-needed": {
+      "expected_terminals": [
+        "push_to_remote"
+      ],
+      "forced_node": "route_push_approval",
+      "forced_value": "approval-needed"
+    },
+    "route_push_approval=auto": {
+      "expected_terminals": [
+        "push_to_remote"
+      ],
+      "forced_node": "route_push_approval",
+      "forced_value": "auto"
+    },
+    "route_rebase_result=clean": {
+      "expected_terminals": [
+        "push_to_remote"
+      ],
+      "forced_node": "route_rebase_result",
+      "forced_value": "clean"
+    },
+    "route_rebase_result=conflicts": {
+      "expected_terminals": [
+        "push_to_remote"
+      ],
+      "forced_node": "route_rebase_result",
+      "forced_value": "conflicts"
+    }
+  },
+  "pipeline": "rebase"
+}

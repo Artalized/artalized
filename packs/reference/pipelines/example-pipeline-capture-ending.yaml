@@ -1,0 +1,60 @@
+# Reference pack example -- a `pipeline` node that captures the declared ending of its
+# callee and continues (REQ-PIPELINE-135).
+#
+# Without the property a callee's `ends_run` ending ends the caller's run too. A
+# `capture_ending: [halted]` on the `pipeline` node takes a `halted` ending out of the run:
+# the node completes, exposes `ended`, `end_status` and `end_message` as typed outputs, and
+# the caller continues. A callee output the callee did not produce before it ended
+# (`verdict` here) reads empty and does not fail the node. The captured ending is recorded
+# on the node's own node-run, so `artalized runs status` and the run monitor show it as the
+# callee's ending. Compare `example-pipeline-capture-ending-uncaptured`.
+#
+# Topology:
+#
+#   [start:begin] --> [call: example-pipeline-capture-ending-callee] --> [report]
+#
+# Behaviour (deterministic, no model call):
+#   1. [call]   -- the callee ends `halted`; the ending is captured, the run is not ended.
+#   2. [report] -- runs and prints ended=true, end_status=halted and the callee's message.
+#
+# Nodes used:
+#   start, pipeline (with `capture_ending:`), script
+
+pipeline:
+  id: example-pipeline-capture-ending
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a pipeline node that captures its callee ending.'
+  keywords:
+    - reference
+    - example
+    - capture ending
+    - nested pipeline
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 4cf4eed3-2405-4b2a-b99c-514f27d9e882
+      type: start
+      run_lane: main
+
+    call:
+      uuid: 5e3bdc75-7960-49af-bd3b-69ee830533da
+      type: pipeline
+      pipeline: reference:example-pipeline-capture-ending-callee
+      capture_ending:
+        - halted
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    report:
+      uuid: 8c8604df-12fb-4f9c-9453-c2addce06950
+      type: script
+      label: Report the captured ending
+      result: true
+      script: 'echo "[example-pipeline-capture-ending] ended=$(cat)"'
+      input:
+        ended: "${nodes.call.ended}"
+        end_status: "${nodes.call.end_status}"
+        end_message: "${nodes.call.end_message}"
+        verdict: "${nodes.call.verdict}"

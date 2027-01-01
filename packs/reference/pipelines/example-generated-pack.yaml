@@ -1,0 +1,47 @@
+# Reference pack example -- a nested `pipeline` node that reaches a GENERATED pack, in isolation.
+#
+# The reference pack declares a generator in its manifest.json (`generator/generate.py`): from the
+# workspace's own `.artalized/reference-generator/input.json` it builds a second pack,
+# `reference-generated`, holding one pipeline per id the input lists. Nothing installs that pack. The
+# platform computes a content key from the declared inputs, runs the generator in the extension
+# sandbox, validates the output and publishes it under
+# `<config root>/packs-generated/reference-generated/<key>/`.
+#
+# This pipeline calls one of those generated pipelines the same `<pack>:<file stem>` way
+# `example-pipeline-nested-cross-pack` calls a pipeline of a hand-authored pack:
+#
+#   pipeline: reference-generated:hello
+#
+# A run that reaches this node (directly, or through a pipeline that calls this one) makes the
+# engine ensure the generated pack for the workspace's current key before the caller is validated,
+# and records that key on the run, so a resume or a replay keeps using the pack the run started with
+# even after the input file changes. A run that does not reach a generated pack never runs the
+# generator. See doc/demo.md ("Generated packs (reference generator)").
+#
+# The callee's script nodes use the declared runtime path and the declared executable
+# `reference-greet`; that executable stays unavailable until the operator grants it to
+# `reference-generated`. The call site binds no parameter: the generated pipeline declares none.
+
+pipeline:
+  id: example-generated-pack
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a nested pipeline node that runs a generated pack.'
+  keywords:
+    - reference
+    - example
+    - generated pack
+    - nested pipeline
+
+  nodes:
+    begin:
+      uuid: a96a72cc-aba2-441b-9a2f-ef8b9ceccf59
+      type: start
+      run_lane: main
+
+    sub:
+      uuid: 83a2cc97-cf1d-4b0d-a4d2-ff8c1fd9beca
+      type: pipeline
+      pipeline: reference-generated:hello
+      input:
+        upstream_output: "${nodes.begin.output}"

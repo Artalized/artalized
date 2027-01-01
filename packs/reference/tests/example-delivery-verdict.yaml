@@ -1,0 +1,26 @@
+# E2E scenario for the reference `delivery_verdict:` construct (example-delivery-verdict).
+#
+# Defining construct: the declared deciding node. Asserts the gate reports a
+# failing verdict, the node after it still runs, and the run ends in the
+# terminal `incomplete` status instead of `completed`.
+name: Reference -- failing delivery verdict ends the run incomplete
+description: >
+  Triggers example-delivery-verdict and asserts the deciding gate completes,
+  the report node after it still runs, and the run ends incomplete.
+pipeline: reference:pipelines/example-delivery-verdict.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: gate
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: report
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: incomplete

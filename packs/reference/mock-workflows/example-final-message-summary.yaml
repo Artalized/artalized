@@ -1,0 +1,15 @@
+name: example-final-message-summary
+description: >
+  Scripted scenario for a node declaring `output_delivery: final_message`
+  (REQ-PIPELINE-116). It calls no tool: the structured block it prints as its
+  final message is the sole source of the node's declared outputs, which the
+  engine extracts and validates exactly as it validates write_output.
+stdout_delay_ms: 50
+stdout:
+  - "Summarising the input..."
+  - "```json"
+  - '{"summary": "A one-sentence summary of the input.", "keywords": ["alpha", "beta"]}'
+  - "```"
+branches:
+  - default: true
+    steps: []

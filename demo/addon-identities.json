@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "token": "demo-owner-token",
+      "sub": "demo-owner-subject",
+      "email": "owner@artalized.demo"
+    },
+    {
+      "token": "demo-addon-token",
+      "sub": "demo-addon-subject",
+      "email": "atlas@addons.example"
+    }
+  ]
+}

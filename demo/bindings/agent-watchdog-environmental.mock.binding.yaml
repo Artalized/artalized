@@ -1,0 +1,13 @@
+# Mock binding for the demo `agent-watchdog-environmental` pipeline.
+#
+# Selects the artalized-mock-agent executable for the Agent Watchdog's
+# synthetic recovery node, built at runtime from the pipeline-level
+# `watchdog:` block's bound `skill:` -- `mock:agent-watchdog-environmental` --
+# whose scenario is never dispatched: the failing node's environmental
+# failure class skips recovery (REQ-PIPELINE-113).
+
+binding:
+  pipeline: agent-watchdog-environmental
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

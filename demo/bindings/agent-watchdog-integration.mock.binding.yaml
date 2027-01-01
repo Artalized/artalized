@@ -1,0 +1,11 @@
+# Mock binding for the demo `agent-watchdog-integration` pipeline.
+#
+# The pipeline has no agent/agent_router nodes (start and script only), and the bound repair and
+# integration pipelines are script-only too, so `resolve:` stays empty. `ai_tool` selects the mock
+# agent executable like the neighbouring agent-watchdog demo.
+
+binding:
+  pipeline: agent-watchdog-integration
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

@@ -1,0 +1,27 @@
+# E2E scenario for the reference agent `prompt_file:` construct
+# (example-agent-prompt-file).
+#
+# Defining construct: an agent node whose prompt is read from a pack file.
+# Under the `mock` binding profile the mock agent echoes the prompt it
+# received, so the recorded output carries the prompt file's distinctive text.
+name: Reference — agent prompt_file node
+description: >
+  Triggers example-agent-prompt-file under the mock profile and asserts the
+  agent node completes with the prompt file's text in its recorded output, and
+  the run completes.
+pipeline: reference:pipelines/example-agent-prompt-file.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: contextual
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: contextual
+      contains: "[mock-inline-prompt] REFERENCE-PROMPT-FILE"
+
+  - wait_run_state:
+      state: completed

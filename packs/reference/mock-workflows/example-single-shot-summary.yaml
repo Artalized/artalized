@@ -1,0 +1,14 @@
+name: example-single-shot-summary
+description: >
+  Scripted stand-in for the single-shot summarize node under the mock binding.
+  Calls write_output with the declared summary key, so the run needs no
+  network call and no credential.
+stdout:
+  - "Summarizing..."
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: "summary"
+          value: "Summary: ${input_preview}"

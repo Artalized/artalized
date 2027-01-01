@@ -1,0 +1,11 @@
+# Default binding for the reference `example-final-message-outputs` pipeline.
+#
+# Maps both contracts to their production workflows under acme:<name> (not shipped by the reference pack; the demo drives the pipeline via the mock profile).
+
+binding:
+  pipeline: example-final-message-outputs
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-final-message-summary: acme:example-final-message-summary
+    example-write-output-summary: acme:example-write-output-summary

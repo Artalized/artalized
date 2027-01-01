@@ -1,0 +1,43 @@
+# Reference pack example -- `prompt_file:` on a `type: agent` node in isolation.
+#
+# `prompt_file:` is the file-sourced alternative to an inline `prompt:`. Here it
+# is a pack address naming the sibling `example-agent-prompt-file.prompt.md`
+# file; the engine resolves it the way it resolves a `script:` address and, each
+# time the node runs, hands the file's contents to the AI tool verbatim as the
+# prompt. The file is prompt text and is never executed. `prompt:` and
+# `prompt_file:` are mutually exclusive; `additional_context:` is delivered on
+# top of the file's text exactly as it is for an inline prompt.
+#
+# This construct replaces the removed `script_with_context` node type.
+#
+# `binding_profile: mock` runs this out of the box without a real LLM: the
+# contract-less agent runs on the artalized-mock-agent, which echoes the prompt
+# it received, so the run shows the file's text reached the agent.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-agent-prompt-file
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: an agent node with a prompt_file.'
+  keywords:
+    - reference
+    - example
+    - agent
+    - prompt
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 1d047d75-ff2b-4e5e-b26a-be2df6c04762
+      type: start
+      run_lane: main
+
+    contextual:
+      uuid: a95dd760-61ac-4701-a982-3590f7ff5d77
+      type: agent
+      prompt_file: reference:pipelines/example-agent-prompt-file.prompt.md
+      additional_context: "extra-context payload"
+      input:
+        upstream_output: "${nodes.begin.output}"

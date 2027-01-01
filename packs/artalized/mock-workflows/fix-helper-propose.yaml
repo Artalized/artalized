@@ -1,0 +1,257 @@
+name: fix-helper-propose
+description: 'Deterministic scenario for the editor fix helper''s propose agent mock profile. Reads all
+  five declared inputs, then emits a replace_text edit, as the native list of operations the contract declares, keyed on the error text. The exact fixture strings
+  below are the single source the demo fixtures (REQ-UI-104 task 07) must match: `tags: null`, `,\n}`,
+  `${nodes.ghost.output}` and `DEMO-NONCLEARING-OLD`; the demo schema target
+  (fix-helper-schema-example.yaml) is matched by file name and fixed by `tools: null`.'
+stdout_delay_ms: 50
+stdout:
+- Proposing a fix...
+branches:
+- contains: DEMO-NONCLEARING
+  steps:
+  - tool: read_input
+    args:
+      name: error_class
+  - tool: read_input
+    args:
+      name: error_message
+  - tool: read_input
+    args:
+      name: target_path
+  - tool: read_input
+    args:
+      name: document
+  - tool: read_input
+    args:
+      name: field_hint
+  - tool: write_output
+    args:
+      name: summary
+      value: Rename a marker token (does not clear the error)
+  - tool: write_output
+    args:
+      name: field
+      value: pipeline.demo
+  - tool: write_output
+    args:
+      name: rationale
+      value: Deliberately edits a marker without clearing the reported error, so the editor's re-check
+        still reports it.
+  - tool: write_output
+    args:
+      name: edit
+      value:
+      - op: replace_text
+        old: DEMO-NONCLEARING-OLD
+        new: DEMO-NONCLEARING-NEW
+- contains: fix-helper-schema-example
+  steps:
+  - tool: read_input
+    args:
+      name: error_class
+  - tool: read_input
+    args:
+      name: error_message
+  - tool: read_input
+    args:
+      name: target_path
+  - tool: read_input
+    args:
+      name: document
+  - tool: read_input
+    args:
+      name: field_hint
+  - tool: write_output
+    args:
+      name: summary
+      value: Replace the null tools value with an empty list
+  - tool: write_output
+    args:
+      name: field
+      value: pipeline.nodes.announce.tools
+  - tool: write_output
+    args:
+      name: rationale
+      value: The schema requires an array for tools; an empty list satisfies it without inventing content.
+  - tool: write_output
+    args:
+      name: edit
+      value:
+      - op: replace_text
+        old: 'tools: null'
+        new: 'tools: []'
+- contains: is not of type
+  steps:
+  - tool: read_input
+    args:
+      name: error_class
+  - tool: read_input
+    args:
+      name: error_message
+  - tool: read_input
+    args:
+      name: target_path
+  - tool: read_input
+    args:
+      name: document
+  - tool: read_input
+    args:
+      name: field_hint
+  - tool: write_output
+    args:
+      name: summary
+      value: Replace the null value with an empty list
+  - tool: write_output
+    args:
+      name: field
+      value: pipeline.tags
+  - tool: write_output
+    args:
+      name: rationale
+      value: The schema requires an array here; an empty list satisfies it without inventing content.
+  - tool: write_output
+    args:
+      name: edit
+      value:
+      - op: replace_text
+        old: 'tags: null'
+        new: 'tags: []'
+- contains: mapping.json
+  steps:
+  - tool: read_input
+    args:
+      name: error_class
+  - tool: read_input
+    args:
+      name: error_message
+  - tool: read_input
+    args:
+      name: target_path
+  - tool: read_input
+    args:
+      name: document
+  - tool: read_input
+    args:
+      name: field_hint
+  - tool: write_output
+    args:
+      name: summary
+      value: Remove the trailing comma that makes the JSON malformed
+  - tool: write_output
+    args:
+      name: field
+      value: mapping.json
+  - tool: write_output
+    args:
+      name: rationale
+      value: A trailing comma before the closing brace is not valid JSON.
+  - tool: write_output
+    args:
+      name: edit
+      value:
+      - op: replace_text
+        old: ",\n}"
+        new: "\n}"
+- contains: references unknown node
+  steps:
+  - tool: read_input
+    args:
+      name: error_class
+  - tool: read_input
+    args:
+      name: error_message
+  - tool: read_input
+    args:
+      name: target_path
+  - tool: read_input
+    args:
+      name: document
+  - tool: read_input
+    args:
+      name: field_hint
+  - tool: write_output
+    args:
+      name: summary
+      value: Point the reference at the start node
+  - tool: write_output
+    args:
+      name: field
+      value: pipeline.nodes.finish.input.upstream_output
+  - tool: write_output
+    args:
+      name: rationale
+      value: The reference names a node that does not exist; the start node is the nearest valid producer.
+  - tool: write_output
+    args:
+      name: edit
+      value:
+      - op: replace_text
+        old: ${nodes.ghost.output}
+        new: ${nodes.begin.output}
+- contains: belongs to pack
+  steps:
+  - tool: read_input
+    args:
+      name: error_class
+  - tool: read_input
+    args:
+      name: error_message
+  - tool: read_input
+    args:
+      name: target_path
+  - tool: read_input
+    args:
+      name: document
+  - tool: read_input
+    args:
+      name: field_hint
+  - tool: write_output
+    args:
+      name: summary
+      value: No change proposed for the read-only pack copy
+  - tool: write_output
+    args:
+      name: field
+      value: pipeline
+  - tool: write_output
+    args:
+      name: rationale
+      value: The editable copy is already in place; no content change is needed to clear this error.
+  - tool: write_output
+    args:
+      name: edit
+      value: []
+- default: true
+  steps:
+  - tool: read_input
+    args:
+      name: error_class
+  - tool: read_input
+    args:
+      name: error_message
+  - tool: read_input
+    args:
+      name: target_path
+  - tool: read_input
+    args:
+      name: document
+  - tool: read_input
+    args:
+      name: field_hint
+  - tool: write_output
+    args:
+      name: summary
+      value: No change proposed
+  - tool: write_output
+    args:
+      name: field
+      value: pipeline
+  - tool: write_output
+    args:
+      name: rationale
+      value: The error does not match a known fix; leaving the document unchanged.
+  - tool: write_output
+    args:
+      name: edit
+      value: []

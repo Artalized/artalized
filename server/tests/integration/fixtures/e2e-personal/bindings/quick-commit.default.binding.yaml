@@ -1,0 +1,7 @@
+# Real wiring for the e2e-personal `quick-commit` pipeline: the agent node runs a real
+# `claude` session. `ai_tool` inherits `claude` from the pack manifest and the
+# contract resolves to this pack's own `e2e-commit-message` contract, so nothing is restated.
+
+binding:
+  pipeline: quick-commit
+  profile: default

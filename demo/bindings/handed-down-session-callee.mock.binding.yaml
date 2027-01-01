@@ -1,0 +1,14 @@
+# Mock wiring for the demo `handed-down-session-callee` pipeline.
+#
+# Maps `step`'s `narrate` contract to its scripted mock workflow. Used for
+# deterministic demo and CI runs that do not require a real LLM -- and, for
+# this pipeline, the only binding that can run it at all: the mock agent CLI
+# has no `--resume` flag, so it never demonstrates an actual resumed
+# transcript (see the caller's own header comment).
+
+binding:
+  pipeline: handed-down-session-callee
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    narrate: mock:narrate

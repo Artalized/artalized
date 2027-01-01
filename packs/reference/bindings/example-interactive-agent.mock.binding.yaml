@@ -1,0 +1,13 @@
+# Mock wiring for the example `example-interactive-agent` pipeline.
+#
+# Maps the `example-greet` contract to its scripted mock workflow under
+# `mock-workflows/` and selects the `artalized-mock-agent` executable. The mock
+# scenario calls `human_input` over the stdio MCP server exactly as a real agent
+# would, so the dialogue pause/resume runs deterministically without a live LLM.
+
+binding:
+  pipeline: example-interactive-agent
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-greet: mock:example-greet

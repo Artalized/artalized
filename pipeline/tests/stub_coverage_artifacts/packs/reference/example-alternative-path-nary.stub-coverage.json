@@ -1,0 +1,28 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "mode=alpha": {
+      "expected_terminals": [
+        "join"
+      ],
+      "forced_node": "mode",
+      "forced_value": "alpha"
+    },
+    "mode=beta": {
+      "expected_terminals": [
+        "join"
+      ],
+      "forced_node": "mode",
+      "forced_value": "beta"
+    },
+    "mode=gamma": {
+      "expected_terminals": [
+        "join"
+      ],
+      "forced_node": "mode",
+      "forced_value": "gamma"
+    }
+  },
+  "pipeline": "example-alternative-path-nary"
+}

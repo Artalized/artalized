@@ -1,0 +1,61 @@
+.venv
+.worktrees/
+.codegraph/
+CLAUDE.local.md
+CLAUDE.md
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+
+# Per-worktree server runtime artifacts (REQ-SERVER-023, REQ-PLATFORM-016)
+.artalized/dev.json
+.artalized/state.db
+.artalized/state.db-shm
+.artalized/state.db-wal
+.artalized/state.db.server.lock
+.artalized/identity.db
+.artalized/dev.env.json
+.artalized/server.log
+.artalized/server.json
+.artalized/server.local.json
+.artalized/branch-ops.json
+
+# Pipeline run output (per run_id, includes confidence/), engine.py:execute
+.artalized/runs/
+
+# Claude Code local session/account state and its own tooling caches — never
+# committed: session transcripts and auto-memory can contain personal data.
+.claude.json
+.claude/backups/
+.claude/projects/
+.cache/
+
+# Deploy-managed fetched-pack overlay (installed via `artalized-engine
+# install-packs`), wiped and re-copied on every install. The authored-pack
+# directory, .artalized/packs/, is workspace-owned -- no install, deploy or
+# prune ever writes to or deletes it -- so it is deliberately not ignored
+# here; a workspace that wants its authored packs version-controlled can.
+# Workspace-owned config such as .artalized/dependencies.json stays tracked.
+.artalized/packs-fetched/
+.artalized/pack-installs.json
+.artalized/contracts/
+.artalized/bindings/
+.artalized/mock-workflows/
+
+# Python bytecode cache
+**/__pycache__/
+
+# Local release build output (scripts/release.py --build) -- never committed;
+# a real release publishes wheels/sdists as GitHub Release assets, not repo content.
+/dist/
+
+# Coverage artifacts (REQ-CI-003)
+.coverage
+.coverage.*
+.coverage-data/
+coverage.json
+
+.artalized/generated/

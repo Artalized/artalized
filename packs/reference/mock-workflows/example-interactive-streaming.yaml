@@ -1,0 +1,33 @@
+name: example-interactive-streaming
+description: >
+  Interactive AND streaming agent scenario for the reference pack
+  (REQ-PIPELINE-059). Asks the human two questions via the human_input MCP
+  tool, exactly like example-greet, but each step also carries its own
+  leading stdout lines — scripted reasoning/tool-call activity that
+  interleaves with the human_input turns instead of all emitting up front
+  (the mock counterpart to a real streaming-enabled agent's between-turn
+  activity). Combined with the pipeline's streaming binding, this proves the
+  engine emits and persists chunks produced between human_input pauses, and
+  gives the run monitor's "Show reasoning" toggle something to show.
+stdout_delay_ms: 50
+branches:
+  - default: true
+    steps:
+      - tool: human_input
+        args:
+          prompt: "Hello! What is your name?"
+        stdout:
+          - "Reasoning: preparing to greet the human and ask their name."
+      - tool: human_input
+        args:
+          prompt: "Nice to meet you. Where would you like to travel?"
+        stdout:
+          - "[tool] lookup_greeting(${human_response})"
+          - "Reasoning: the name is known; now asking about a destination."
+      - tool: write_output
+        args:
+          name: "processed_output"
+          value: "Planning a trip to ${human_response}."
+        stdout:
+          - "Reasoning: composing the final structured answer."
+          - '{"processed_output": "Streamed reasoning through the interactive example agent."}'

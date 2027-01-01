@@ -1,0 +1,19 @@
+{
+  "name": "example-write-output-summary",
+  "input": "text",
+  "output": {
+    "summary": {
+      "type": "string"
+    },
+    "keywords": {
+      "type": "list",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "description": "Minimal agent contract for the reference pack -- returns the same declared outputs through write_output, the default mode, for comparison with example-final-message-summary.",
+  "tools": [
+    "write_output"
+  ]
+}

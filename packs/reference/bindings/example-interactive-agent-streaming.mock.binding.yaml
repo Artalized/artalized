@@ -1,0 +1,17 @@
+# Mock wiring for the example `example-interactive-agent-streaming` pipeline.
+#
+# Maps the `example-interactive-agent-streaming` contract to its scripted mock
+# workflow and selects the `artalized-mock-agent` executable. `streaming: true`
+# selects the engine's incremental-chunk path exactly as
+# `example-agent-streaming.mock.binding.yaml` does; combined with
+# `interactive: true` on the pipeline's `converse` node, this exercises
+# REQ-PIPELINE-059's construct — reasoning/tool-call chunks streamed live
+# between `human_input` turns.
+
+binding:
+  pipeline: example-interactive-agent-streaming
+  profile: mock
+  ai_tool: artalized-mock-agent
+  streaming: true
+  resolve:
+    example-interactive-agent-streaming: mock:example-interactive-streaming

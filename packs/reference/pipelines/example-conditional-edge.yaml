@@ -1,0 +1,128 @@
+# Reference pack example — deterministic edge condition via the `input:` map
+# entry's object form `{from, when}` (REQ-EXTENSION-026).
+#
+# Demonstrates gating a CONSUMER's edge on an upstream node's own typed
+# output, evaluated at edge-traversal time (once the producer has completed
+# and its outputs are stored) rather than once at pipeline startup. Contrast
+# `example-when.yaml`'s node-level `when:` gate, evaluated once against
+# `.artalized/config.json` before the run starts and applying to every edge
+# into the gated node.
+#
+# `assess` also declares a `retry:` block reading the SAME output key
+# (`verdict`) its two edge conditions read, with `max_attempts: 0` -- legal
+# per AC-006 ("0 means the region runs once with no retry") -- so it never
+# actually retries in a real run. This is not incidental: static path
+# enumeration models a conditional producer's true/false outcome as one
+# shared flag, which cannot express two COMPLEMENTARY conditions over the
+# same producer (`verdict == 'approve'` vs. `verdict == 'escalate'`) on its
+# own; only a co-located `retry:` over the identical key lets the stub-run
+# harness independently steer each condition's own outcome
+# (`stub_paths.py::_condition_holds_via_retry`) -- the same combination
+# a delivery pack's `lifecycle.yaml` `call_review` node uses for real. A
+# standalone edge condition with no co-located `retry:` cannot have its
+# false outcome independently exercised by this repository's stub-run
+# tooling today.
+#
+# Topology:
+#
+#   [start:begin] ──┬──► [assess] ──┬──► [approved (edge condition)] ──► [after_approved]
+#                    │               └──► [escalate (edge condition)] ──► [after_escalate]
+#                    └──► [audit] (unconditional; always runs)
+#
+# Behaviour:
+#   1. [begin]          — manual trigger entry point
+#   2. [audit]           — unconditional edge off [begin]; always runs
+#   3. [assess]          — declares typed output `verdict` (scripted
+#                          "approve"); carries `retry: {max_attempts: 0,
+#                          from: begin, when: nodes.assess.verdict ==
+#                          'escalate'}`
+#   4. [approved]        — its only `input:` entry carries `{from:
+#                          "${nodes.assess.verdict}", when:
+#                          "nodes.assess.verdict == 'approve'"}`; true
+#                          against this run's output, so it runs
+#   5. [escalate]        — the same edge, gated on `nodes.assess.verdict ==
+#                          'escalate'`; false against this run's output, so
+#                          it and its descendant [after_escalate] are
+#                          suppressed via branch-suppression (a `skipped`
+#                          node_run row, NOT the `when:`-gate's hard error)
+#   6. [after_approved]  — downstream of [approved]; an ordinary,
+#                          unconditional edge -- runs because its producer ran
+#   7. [after_escalate]  — downstream of [escalate]; suppressed along with it
+#
+# Nodes used:
+#   start   — manual trigger entry point
+#   script  — deterministic processing; [approved]/[escalate] each carry the
+#             `input:` object-form edge condition on their sole producer edge
+
+pipeline:
+  id: example-conditional-edge
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a deterministic edge condition.'
+  keywords:
+    - reference
+    - example
+    - edge
+    - condition
+
+  nodes:
+    begin:
+      uuid: 1b4e6a9c-8d2f-4a3b-9c7e-5f1a2d8b6e30
+      type: start
+      run_lane: main
+
+    audit:
+      uuid: 3a7d1c9e-5b2f-4c8d-9e1b-6a3c7d1f9e42
+      type: script
+      script: echo "[example-conditional-edge] audit — unconditional sibling branch, always runs"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    assess:
+      uuid: 4e9a2c7d-1f6b-4d8e-8a3c-6b5f9d2a7c14
+      type: script
+      script: echo approve
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        verdict: "stdout"
+      retry:
+        max_attempts: 0
+        from: begin
+        when: nodes.assess.verdict == 'escalate'
+
+    approved:
+      uuid: 7c3f8b1e-2a9d-4c6f-9b1e-8a4c7d2f6b95
+      type: script
+      script: echo "[example-conditional-edge] approved — edge condition was true"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output:
+          from: "${nodes.assess.verdict}"
+          when: "nodes.assess.verdict == 'approve'"
+
+    after_approved:
+      uuid: 5a1c9e3b-6d4f-4a8c-9e1b-3d7f5c9a2e64
+      type: script
+      script: echo "[example-conditional-edge] after_approved — downstream of approved"
+      input:
+        upstream_output: "${nodes.approved.output}"
+
+    escalate:
+      uuid: 2f8d6c4a-9b1e-4f7c-8d2a-1e6b9c4f7d38
+      type: script
+      script: echo "[example-conditional-edge] escalate — never runs against this run's output"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output:
+          from: "${nodes.assess.verdict}"
+          when: "nodes.assess.verdict == 'escalate'"
+
+    after_escalate:
+      uuid: 9d3b7f1c-4e8a-4d6b-8c3f-7a1e9d4b6f52
+      type: script
+      script: echo "[example-conditional-edge] after_escalate — suppressed with escalate"
+      input:
+        upstream_output: "${nodes.escalate.output}"

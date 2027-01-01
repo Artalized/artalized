@@ -1,0 +1,56 @@
+# Reference pack example — minimal dynamic `fan-out` + `merge` in isolation.
+#
+# Demonstrates the dynamic fan-out + merge primitives (REQ-PIPELINE-017).
+# The upstream `producer` prints a newline-delimited list of items; the
+# fan-out node resolves the branch count at runtime from that output and
+# spawns one branch per non-empty line. The fan-out still runs no user
+# code — it is the structural splitter.
+#
+# Reminder: empty or whitespace-only upstream output surfaces a single
+# failure-marker row at instance_index = 0; the merge does not start.
+
+pipeline:
+  id: example-fan-out-dynamic
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: dynamic fan-out and merge.'
+  keywords:
+    - reference
+    - example
+    - fan-out
+    - dynamic
+
+  nodes:
+    begin:
+      uuid: 580921d3-5c1b-437a-82a1-de69d2496510
+      type: start
+      run_lane: main
+
+    producer:
+      uuid: 42fef6c3-4306-45b3-adfb-73e669e1606a
+      type: script
+      script: printf "alpha\nbeta\n"
+      # No `outputs:` block: `regions` (below) is a dynamic fan-out, which
+      # resolves its items by reading this node's raw stdout directly
+      # (REQ-PIPELINE-017), never through a typed output channel -- declaring
+      # one here would collapse the multi-line list to a single JSON-wrapped
+      # "last stdout line" value (REQ-PIPELINE-034 AC-005), breaking the
+      # newline-delimited item split. REQ-PIPELINE-034 AC-010's implicit
+      # 'output' channel removal accordingly does not apply to a dynamic
+      # fan-out's own upstream reference.
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    regions:
+      uuid: bcd53bf8-8ba6-4eba-a5b5-be2b523c5519
+      type: fan-out
+      dynamic: true
+      policy: fail_fast
+      input:
+        upstream_output: "${nodes.producer.output}"
+
+    sync:
+      uuid: 0a007cf2-985d-44d6-961e-c89d9629d95d
+      type: merge
+      input:
+        upstream_output: "${nodes.regions.output}"

@@ -1,0 +1,55 @@
+# Reference pack example -- the top-level `provenance:` block in isolation
+# (REQ-EXTENSION-047).
+#
+# A pipeline generated from sources elsewhere is regenerated from them, so an
+# improvement applied to the generated YAML would be overwritten on the next
+# regeneration. `provenance:` lets such a pipeline declare where it came from:
+#
+#   - `generator`: the tool that produced it (free text; the engine never
+#     interprets it).
+#   - `sources`: the source references it was generated from.
+#   - `backport_handler`: a pipeline honouring the backport contract. The
+#     engine resolves it through the same pack-layer resolver a `pipeline`
+#     node uses and refuses to start this pipeline when it resolves nowhere or
+#     does not declare the contract (inputs `diff` and `findings_entry`,
+#     outputs `source_changes`, `overlay` and `status`).
+#   - `regenerate` (optional): a command, run in the workspace root, whose
+#     stdout is the regenerated pipeline. The improver compares it with the
+#     improved pipeline to verify the backport.
+#
+# The pipeline body is a single script node: the block changes nothing about
+# how the pipeline runs, only what the improver does after approving a change
+# to it. Distinct from the `pack:` field below, which is the UI pack badge.
+#
+# Try the refusal: change `backport_handler` to a name that does not exist and
+# register the pipeline; startup fails naming every layer searched.
+
+pipeline:
+  id: example-provenance
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the provenance block.'
+  keywords:
+    - reference
+    - example
+    - provenance
+    - generated
+
+  provenance:
+    generator: example-generator
+    sources:
+      - sources/example-workflow.manifest.json
+    backport_handler: reference:example-backport-handler
+
+  nodes:
+    begin:
+      uuid: 23278389-194e-49ea-92f6-2b754d7f0eba
+      type: start
+      run_lane: main
+
+    report:
+      uuid: 87accbe1-e56b-45b2-a330-efaab634282c
+      type: script
+      script: 'echo "[example-provenance] generated pipeline ran"'
+      input:
+        upstream_output: "${nodes.begin.output}"

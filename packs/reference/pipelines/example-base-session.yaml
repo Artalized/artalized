@@ -1,0 +1,90 @@
+# Reference pack example — the `base_session:` field in isolation
+# (REQ-PIPELINE-078).
+#
+# Demonstrates a downstream agent node explicitly naming which prior shared
+# session it resumes, rather than always resuming its immediate predecessor.
+# Two nodes sit on the same sequential path after the base and both continue
+# its session:
+#
+#   begin --> base --> sibling --> downstream
+#   begin --> stamp -/     |___________|
+#                     (both continue `base`'s session)
+#
+# `sibling` omits `base_session`, so it continues the first upstream node, in
+# input declaration order, that records a session: its first declared input is
+# the `stamp` script, which records none, so the choice skips it and lands on
+# `base` -- the same node in every run and every process (REQ-PIPELINE-084).
+# `downstream` names `base_session: base` explicitly, so it resumes `base`'s own
+# session rather than chaining off `sibling` -- the exact shape the concurrency
+# refusal must still accept, since `sibling` and `downstream` are sequential
+# (downstream is downstream of sibling), not concurrent.
+#
+# A `shared` node whose upstreams were all scripts would have no session to
+# continue and always start cold; startup refuses that declaration rather than
+# let it mean nothing.
+#
+# Scope of this demonstration under `binding_profile: mock`: the mock agent
+# CLI (`mock/artalized_mock/main.py`) has no session concept at all and
+# accepts no `--resume` flag — `--resume` is only ever emitted on the
+# real-AI-tool CLI path. Running this pipeline on the mock binding exercises
+# the `base_session` declaration and its startup validation (an invalid or
+# concurrently-contended base is refused before any node runs), but it does
+# NOT prove that a resumed transcript actually carries `base`'s context
+# forward — that requires a real-AI-tool run. See doc/nodes/agent.md's
+# Gotchas section and doc/demo.md for the same caveat stated for a reader who
+# has not opened this file's YAML.
+
+pipeline:
+  id: example-base-session
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the base_session field for session reuse.'
+  keywords:
+    - reference
+    - example
+    - base session
+    - session
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 2c9a7f14-5e3b-4d82-91a6-7c0f4e2b8a3d
+      type: start
+      run_lane: main
+
+    base:
+      uuid: 6b1d4a82-3f9c-4e07-8a5d-1e6b9c2f4a70
+      type: agent
+      contract: example-analyse
+      input:
+        text: "${nodes.begin.output}"
+
+    stamp:
+      uuid: 64d14c07-e7b5-43ff-ab70-3a3bb461b007
+      type: script
+      script: echo "[example-base-session] stamp — a script upstream records no session"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    sibling:
+      uuid: 9e4c2b71-8a0d-4f36-b5e2-3d7a1c6f9b84
+      type: agent
+      contract: example-analyse
+      context: shared
+      # base_session omitted -> `predecessor`: the first upstream in declaration
+      # order that records a session. `stamp` is declared first but is a script,
+      # so the base is `base`.
+      input:
+        setup: "${nodes.stamp.output}"
+        text: "${nodes.base.output}"
+
+    downstream:
+      uuid: c3a8f905-6d1e-4b7a-9c04-2e5b8a1f6d93
+      type: agent
+      contract: example-analyse
+      context: shared
+      base_session: base
+      input:
+        text: "${nodes.sibling.output}"

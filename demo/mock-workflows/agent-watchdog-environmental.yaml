@@ -1,0 +1,20 @@
+name: agent-watchdog-environmental
+description: >
+  Recovery skill bound to the `agent-watchdog-environmental` demo pipeline
+  (REQ-PIPELINE-113). It would repair the failure with high confidence, but
+  the engine never dispatches it: the `push_release` failure is classified
+  `git_remote_unavailable` before recovery, so this scenario is never run. If
+  a run ever invokes it, the demo is broken -- the `__agent_watchdog_recovery`
+  node run it would leave is exactly what the demo shows is absent.
+stdout_delay_ms: 80
+stdout:
+  - "[agent-watchdog] this recovery skill must never run for an environmental failure"
+branches:
+  - default: true
+    steps:
+      - tool: signal_confidence
+        args:
+          score: 0.9
+          reasoning: "Unreachable in this demo: the failure is environmental and recovery is skipped."
+    stdout:
+      - "unexpected recovery dispatch"

@@ -1,0 +1,129 @@
+# Reference pack example -- named node groups, one of them nested (REQ-UI-131).
+#
+# `group: <name>` on a node names the group the run monitor draws it in, and the
+# pipeline-level `groups: {<name>: {parent: <name>}}` block puts one group inside another. A
+# group needs no entry of its own: `Build` and `Release` exist because a node or a `parent`
+# names them. Groups change only what is drawn; the order of the nodes, the gates and the
+# results are the same without them.
+#
+# Groups, then edges:
+#
+#   Build:             [compile] --> [check]
+#   Release:           [package], [announce]
+#   Release > Publish: [sign] --> [upload]
+#   no group:          [start:begin], [report]
+#
+#   [begin] --> [compile] --> [check] --+--> [package] ------------------------------------+--> [report]
+#                                       |                                                  |
+#                                       +--> [sign (edge condition)] --> [upload] --> [announce]
+#
+# Behaviour (deterministic, no model call):
+#   1. [compile]  -- runs.
+#   2. [check]    -- declares typed output `publish`, scripted to "no".
+#   3. [package]  -- runs, so `Release` reads as completed.
+#   4. [sign]     -- carries `nodes.check.publish == 'yes'`; false, so it is skipped.
+#   5. [upload]   -- `required` edge from [sign]; skipped, so every node of `Publish` is skipped.
+#   6. [announce] -- `required` edge from [upload]; skipped inside `Release`.
+#   7. [report]   -- ordered after [package] and [announce]; runs.
+#
+# Change the script of `check` to `echo yes` to see every group complete.
+#
+# Nodes used:
+#   start, script
+
+pipeline:
+  id: example-group
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: nodes in named groups, one group nested in another.'
+  keywords:
+    - reference
+    - example
+    - group
+    - nested
+  binding_profile: mock
+
+  groups:
+    Publish:
+      parent: Release
+
+  nodes:
+    begin:
+      uuid: 8ddafbbe-df82-4a1e-83ac-af6eda0080cd
+      type: start
+      run_lane: main
+
+    compile:
+      uuid: a93324df-e734-4d02-b220-8b13ebafa96f
+      type: script
+      group: Build
+      script: echo "[example-group] compile"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    check:
+      uuid: 89d6263d-946d-45bd-be80-1113b2d19101
+      type: script
+      group: Build
+      script: echo no
+      outputs:
+        publish: "stdout"
+      input:
+        upstream_output: "${nodes.compile.output}"
+
+    package:
+      uuid: ba758731-70dc-406f-b850-ddea07073532
+      type: script
+      group: Release
+      script: echo "[example-group] package"
+      outputs:
+        output: "stdout"
+      input:
+        publish: "${nodes.check.publish}"
+
+    sign:
+      uuid: 6dd22d1d-4292-4e32-a030-f19664eaeb32
+      type: script
+      group: Publish
+      script: echo "[example-group] sign -- runs only when check reports yes"
+      outputs:
+        output: "stdout"
+      input:
+        publish:
+          from: "${nodes.check.publish}"
+          when: "nodes.check.publish == 'yes'"
+
+    upload:
+      uuid: 9afc8341-bc52-46a9-802a-7051c39a64c0
+      type: script
+      group: Publish
+      script: echo "[example-group] upload"
+      outputs:
+        output: "stdout"
+      input:
+        previous:
+          from: "${nodes.sign.output}"
+          required: true
+
+    announce:
+      uuid: 9a0adb46-c92d-4d05-a572-18572790afc3
+      type: script
+      group: Release
+      script: echo "[example-group] announce"
+      outputs:
+        output: "stdout"
+      input:
+        previous:
+          from: "${nodes.upload.output}"
+          required: true
+
+    report:
+      uuid: ee97a2d3-2359-4cb3-9b97-cecc81e10e8c
+      type: script
+      result: true
+      script: echo "[example-group] report -- runs whether or not the release was published"
+      input:
+        after_package: "${nodes.package.output}"
+        after_announce: "${nodes.announce.output}"

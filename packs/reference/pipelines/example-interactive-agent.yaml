@@ -1,0 +1,42 @@
+# Reference pack example — minimal interactive `agent` node (human-in-the-loop dialogue).
+#
+# Demonstrates the engine-shipped `human_input` MCP tool (REQ-PIPELINE-048).
+# When an agent node is marked `interactive: true`, the engine starts its MCP
+# server with `--interactive`, advertising the `human_input` tool. The agent
+# calls it to ask the human a question; the call pauses the run (hitl_needed)
+# until the human replies through the monitor, then returns their answer so the
+# agent can continue. This is the agent-side counterpart to the interactive
+# script node (example-hitl).
+#
+# `binding_profile: mock` keeps out-of-the-box demo runs on the scripted mock
+# workflow (no real LLM required); the mock scenario calls `human_input` twice
+# to exercise a multi-turn dialogue.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-interactive-agent
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: an interactive agent dialogue.'
+  keywords:
+    - reference
+    - example
+    - interactive
+    - dialogue
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 3f2a1d6e-9c84-4b2a-8e15-6d70c2f1a9b3
+      type: start
+      run_lane: main
+
+    converse:
+      uuid: a7c4e2b1-5f38-4d96-b0a2-1e83947c6df0
+      type: agent
+      interactive: true
+      contract: example-greet
+      label: "Greet and ask"
+      input:
+        text: "${nodes.begin.output}"

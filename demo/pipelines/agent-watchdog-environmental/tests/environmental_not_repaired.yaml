@@ -1,0 +1,29 @@
+name: Agent Watchdog — environmental failure is not repaired
+description: >
+  Triggers agent-watchdog-environmental, whose push_release node fails with a
+  git authentication error. Asserts the failure ends the node and the run
+  instead of being repaired: push_release fails, announce is never entered and
+  the run ends failed. The absence of a repair run is asserted against the
+  state database by the accompanying engine tests; this scenario proves the
+  failure path end to end on a real server.
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: prepare
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: push_release
+      state: failed
+      timeout_s: 30
+
+  - assert_state:
+      node: announce
+      state: not_started
+
+  - wait_run_state:
+      state: failed
+      timeout_s: 30

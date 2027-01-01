@@ -1,0 +1,12 @@
+# Mock wiring for the example `example-output-retry-budget` pipeline.
+#
+# Maps the `example-select-identifiers` contract to its scripted mock workflow
+# so the element-constrained list output (items + pattern) and the per-node
+# `retry_budget:` ceiling are both exercised without a real LLM.
+
+binding:
+  pipeline: example-output-retry-budget
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-select-identifiers: mock:example-select-identifiers

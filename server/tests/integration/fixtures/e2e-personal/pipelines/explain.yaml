@@ -1,0 +1,73 @@
+# Copyright 2026 Dennis Logghe
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Test fixture pipeline (never a first-party pack) for the personal-pipeline
+# end-to-end test: answer a free-text question and write the answer to
+# answer.md in the workspace the run executes in.
+#
+# Topology:
+#
+#   begin --> answer --> write_answer
+#
+# Authored against doc/pipeline-authoring.md (handbook defaults, each cited):
+#   - answer is the only node that needs an LLM, so it is the only `agent` node;
+#     write_answer is a deterministic file write, a `script` node (Deterministic
+#     CLI step).
+#   - answer runs on `haiku` (Model tier: a short answer is mechanical work) in a
+#     `fresh` session (Session mode default), `isolated` agent environment
+#     declared explicitly (Agent session context), inputs interpolated (Input
+#     delivery) and `write_output` delivery kept (Output delivery, see quick-commit).
+#
+# `ai explain "question"` maps the trailing free text to the external text input.
+
+pipeline:
+  id: explain
+  user_invocable: true
+  description: "Answer a free-text question and write the answer to answer.md in the workspace."
+  keywords: [explain, answer a question]
+  agent_environment: isolated
+
+  inputs:
+    question:
+      type: text
+      label: "Question to answer"
+      source: external
+
+  nodes:
+    begin:
+      uuid: 77809251-9d79-48a4-8b1c-68cac9fc11c1
+      type: start
+      run_lane: main
+
+    answer:
+      uuid: 657eb340-db63-41ba-8979-b561ee8fd256
+      type: agent
+      label: "Answer the question"
+      contract: e2e-explain-answer
+      prompt: "Answer the question in a few plain sentences. Return only the answer."
+      model: haiku
+      context: fresh
+      interpolate_inputs: true
+      input:
+        question: "${pipeline.question}"
+
+    write_answer:
+      uuid: a8b06c26-fbf9-4e09-8e2e-e80fa320e791
+      type: script
+      label: "Write answer.md"
+      script: e2e-personal:scripts/write-answer.sh
+      outputs:
+        output: "stdout"
+      input:
+        answer: "${nodes.answer.answer}"

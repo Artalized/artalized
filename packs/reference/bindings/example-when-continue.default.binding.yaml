@@ -1,0 +1,12 @@
+# Default binding for the reference `example-when-continue` pipeline.
+#
+# [notify] is an inline-prompt agent node; it carries its instructions
+# directly in the pipeline YAML via the `prompt:` field, so no `resolve:`
+# entries are needed. The `ai_tool` field selects the executable that
+# receives the resolved prompt string as its -p argument.
+
+binding:
+  pipeline: example-when-continue
+  profile: default
+  ai_tool: claude
+  resolve: {}

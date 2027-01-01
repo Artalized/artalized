@@ -1,0 +1,37 @@
+# E2E scenario for the reference `single_shot` construct (example-single-shot).
+#
+# Defining construct: a single-shot agent node and a single-shot agent_router node.
+# Under the `mock` binding profile both run on the scripted mock backend (no
+# network call): the agent persists its typed summary, the agent_router node routes to
+# the `approved` branch, and the run completes.
+name: Reference — single-shot nodes
+description: >
+  Triggers example-single-shot under the mock profile and asserts the
+  single-shot agent and agent_router nodes complete, the agent_router node routes to the
+  `approved` branch, and the run completes.
+pipeline: reference:pipelines/example-single-shot.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: summarize
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: judge
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: approved
+      state: completed
+      timeout_s: 30
+
+  - assert_state:
+      node: rejected
+      state: not_started
+
+  - wait_run_state:
+      state: completed

@@ -1,0 +1,16 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [
+    "regions"
+  ],
+  "paths": {
+    "default": {
+      "expected_terminals": [
+        "report"
+      ],
+      "forced_node": "",
+      "forced_value": ""
+    }
+  },
+  "pipeline": "example-fan-out-empty"
+}

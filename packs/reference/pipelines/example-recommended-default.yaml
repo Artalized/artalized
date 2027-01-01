@@ -1,0 +1,68 @@
+# Reference pack example — a gate that carries a recommended default (REQ-CLI-037).
+#
+# Two gates show the recommended answer an author can attach to a human gate:
+#   - `pick` is an interactive script node whose request.json states `recommended`
+#     and `recommended_reason` next to its `choices`.
+#   - `ask` is an interactive agent node whose mock workflow calls `human_input`
+#     twice: the first turn states a recommended answer, the second does not.
+# `artalized runs status <run> --json` reports the recommended answer of each gate
+# that has one, and `artalized runs answer <run> <node> --recommended` answers a
+# gate with it.
+#
+# `binding_profile: mock` keeps out-of-the-box runs on the scripted mock workflow
+# (no real LLM required).
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-recommended-default
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: gates that carry a recommended default answer.'
+  keywords:
+    - reference
+    - example
+    - gate
+    - recommended
+    - human in the loop
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 5c1e8a42-7b3d-4f06-9a21-d84e60b7f3c9
+      type: start
+      run_lane: main
+
+    pick:
+      uuid: 0e94b7d3-2a51-4c68-b3f7-61a9d5c20e84
+      type: script
+      interactive: true
+      label: "Pick a deployment target"
+      script: |
+        printf '{"prompt": "Deploy to which environment?", "type": "choice", "choices": ["staging", "production"], "recommended": "staging", "recommended_reason": "Staging is safe to redeploy and verifies the build first."}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])"
+      outputs:
+        output: stdout
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    ask:
+      uuid: b86f2d19-e4a7-4093-8c5b-3f1a07d9e6c2
+      type: agent
+      interactive: true
+      contract: example-recommended-ask
+      label: "Ask with and without a recommendation"
+      input:
+        target: "${nodes.pick.output}"
+
+    report:
+      uuid: 91d3c7a5-6f08-4e2b-a4d9-0b5e82f17c36
+      type: script
+      label: "Report the outcome"
+      result: true
+      script: |
+        python3 -c "import json,sys; d=json.load(sys.stdin); print('target=%s summary=%s' % (d['target'].strip(), d['summary']))"
+      input:
+        target: "${nodes.pick.output}"
+        summary: "${nodes.ask.output}"

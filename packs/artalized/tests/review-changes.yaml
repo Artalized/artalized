@@ -1,0 +1,14 @@
+# E2E scenario for the review-changes pipeline, the first run of a new user (REQ-PLATFORM-076).
+name: Artalized -- Review Changes (nothing to fix)
+description: >
+  Triggers review-changes under the mock profile and asserts the run completes without a gate: the
+  harness workspace holds no change the scripted reviewer has a finding for. The scripts and the
+  person's choice are covered by pipeline/tests/test_review_changes_pack.py.
+pipeline: artalized:pipelines/review-changes.yaml
+agent: mock
+steps:
+  - trigger: {}
+
+  - wait_run_state:
+      state: completed
+      timeout_s: 60

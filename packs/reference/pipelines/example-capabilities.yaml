@@ -1,0 +1,71 @@
+# Example prefab — declarative per-node capability grant in isolation.
+#
+# A `script` node runs confined to its workspace with no network and no host
+# environment. The `capabilities:` block is how such a node asks the platform
+# for more, and the two nodes below are the same probe run twice so the
+# difference is visible side by side: `granted` declares network egress plus one
+# named credential, `denied` declares nothing.
+#
+# The declaration is a request, never a self-grant. It is validated when the
+# pipeline is loaded — a malformed block, or one naming a credential outside the
+# platform allowlist, is refused before any run starts — and whether a valid
+# declaration is actually conveyed is decided by operator policy
+# (`ARTALIZED_NODE_CAPABILITY_NETWORK`, `ARTALIZED_NODE_CAPABILITY_CREDENTIALS`).
+# Run with `ARTALIZED_NODE_CAPABILITY_NETWORK=deny` and the `granted` node
+# reports the same output as `denied`, without its YAML changing.
+#
+# The probe deliberately observes the grant locally rather than by reaching an
+# external host: conveying network joins the host network namespace, which also
+# binds the resolver configuration under /etc into the sandbox, so the presence
+# of /etc/resolv.conf is a faithful and entirely offline discriminator.
+
+pipeline:
+  id: example-capabilities
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a declarative per-node capability grant.'
+  keywords:
+    - reference
+    - example
+    - capabilities
+    - grant
+
+  nodes:
+    begin:
+      uuid: 3942aef1-2871-43a8-bb4b-0a788d5312bf
+      type: start
+      run_lane: main
+
+    granted:
+      uuid: 34696458-1f0f-4493-8d1f-a210f5649c10
+      type: script
+      script: |
+        echo "[granted] resolver visible: $([ -r /etc/resolv.conf ] && echo yes || echo no); NO_PROXY injected: ${NO_PROXY-absent}"
+      capabilities:
+        network: true
+        credentials:
+          - NO_PROXY
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    denied:
+      uuid: 575ef94c-d73d-496d-991d-3380c0c65263
+      type: script
+      script: |
+        echo "[denied] resolver visible: $([ -r /etc/resolv.conf ] && echo yes || echo no); NO_PROXY injected: ${NO_PROXY-absent}"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    compare:
+      uuid: 7f6b360f-fec4-446f-9940-0b0da7d7171f
+      type: script
+      result: true
+      script: |
+        echo "[example-capabilities] a node receives exactly what it declared, and only if policy conveys it"
+      input:
+        granted_probe: "${nodes.granted.output}"
+        denied_probe: "${nodes.denied.output}"

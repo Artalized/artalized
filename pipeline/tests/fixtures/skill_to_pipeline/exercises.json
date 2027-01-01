@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "completes": {
+      "description": "The pipeline runs to completion in a one-commit sandbox.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {"commits": [{"message": "seed", "files": {"README.md": "fixture\n"}}]}
+      },
+      "checks": [{"type": "run_status", "equals": "completed"}]
+    }
+  }
+}

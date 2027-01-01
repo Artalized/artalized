@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "select=false": {
+      "expected_terminals": [
+        "select"
+      ],
+      "forced_node": "select",
+      "forced_value": "false"
+    },
+    "select=true": {
+      "expected_terminals": [
+        "join"
+      ],
+      "forced_node": "select",
+      "forced_value": "true"
+    }
+  },
+  "pipeline": "example-required-edge"
+}

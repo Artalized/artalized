@@ -1,0 +1,17 @@
+name: decide
+description: >
+  Agent router node scenario for routing decisions. Branches on the upstream review
+  node's output. Since REQ-PIPELINE-027 the review gate is an interactive
+  script node that emits the human response verbatim (e.g. "approve"), so the
+  decide input is exactly that response. Emits "approved" when the response is
+  "approve" and "rejected" otherwise. Anchored to the start so it matches the
+  review decision itself, not any later content.
+branches:
+  - regex: "^approve\\b"
+    stdout:
+      - "approved"
+    steps: []
+  - default: true
+    stdout:
+      - "rejected"
+    steps: []

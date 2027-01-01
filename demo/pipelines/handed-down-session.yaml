@@ -1,0 +1,64 @@
+# Demo pipeline — a `pipeline` node hands its own base session down across
+# the nested-run boundary (REQ-PIPELINE-079).
+#
+# End-to-end scenario for the cross-boundary extension of `base_session:`.
+# Two nodes sit in this pipeline, plus one nested sub-run:
+#
+#   [main] ──► [plan] ──► [sub] (pipeline: handed-down-session-callee)
+#                            |
+#                      base_session: plan
+#
+#   1. [plan] — starts a fresh session (contract: analyse).
+#   2. [sub]  — a `pipeline` node naming `plan` directly via `base_session`.
+#               Its callee (`handed-down-session-callee.yaml`) declares a
+#               pipeline-level `session` input and a shared-context node
+#               that consumes it via `base_session: inputs.caller_session`,
+#               resuming [plan]'s session rather than starting one of its
+#               own inside the sub-run.
+#
+# This differs from `shared-context-base.yaml` (REQ-PIPELINE-078), which
+# hands a session between nodes inside ONE pipeline: here the handoff
+# crosses into a separately-registered sub-run.
+#
+# Scope of this demonstration under `binding_profile: mock`: the mock agent
+# CLI has no session concept and accepts no `--resume` flag -- `--resume` is
+# only ever emitted on the real-AI-tool CLI path. This pipeline exercises the
+# cross-boundary `base_session` declaration and its startup validation (an
+# unpaired caller `base_session` or callee `session` input is refused before
+# any node runs), but running it on the mock binding does NOT prove that the
+# callee actually resumed [plan]'s transcript -- that requires a real-AI-tool
+# run. See doc/demo.md's section for this pipeline and
+# doc/nodes/pipeline.md's Gotchas section for the same caveat.
+#
+# This pipeline is part of the demo project (artalized/demo). It is copied
+# into the demo workspace by demo/setup.sh and registered by demo/register.sh
+# alongside the other demo scenario pipelines.
+
+pipeline:
+  id: handed-down-session
+  pack: artalized/demo
+  binding_profile: mock
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 0e80653c-a713-4a73-97fc-4502188a6d29
+      type: start
+      run_lane: main
+
+    plan:
+      uuid: 9cc424f4-696a-4dd2-8a39-12ed70b967e2
+      type: agent
+      contract: analyse
+      label: "Plan the change"
+      input:
+        text: "${nodes.main.output}"
+
+    sub:
+      uuid: d08209bc-7738-4963-8127-152bd0df16e2
+      type: pipeline
+      pipeline: handed-down-session-callee
+      base_session: plan
+      label: "Hand plan's session down to the callee"
+      input:
+        upstream_output: "${nodes.plan.output}"

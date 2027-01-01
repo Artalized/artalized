@@ -1,0 +1,13 @@
+# Mock binding for the demo `inline-prompt-agent` pipeline.
+#
+# Inline-prompt agent nodes carry their instructions directly in the pipeline
+# YAML via the `prompt:` field (REQ-PIPELINE-036). No `resolve:` entries are
+# needed because there are no skill contracts to resolve. The `ai_tool` field
+# selects the artalized-mock-agent executable so the pipeline runs without a
+# real LLM out of the box.
+
+binding:
+  pipeline: inline-prompt-agent
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

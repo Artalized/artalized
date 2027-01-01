@@ -1,0 +1,112 @@
+# Demo pipeline -- the target of a deep audit (REQ-PIPELINE-152).
+#
+# The deep audit judges chosen nodes of a pipeline from its recorded runs; it is
+# never switched on per run and re-executes nothing. This pipeline gives it a
+# deterministic target on the mock binding: `demo/init.sh` runs it repeatedly
+# (demo/scripts/seed_audit_history.py) so every node definition has recorded
+# history, and then the audit is planned, approved and read with:
+#
+#   artalized deep-audit plan deep-audit-target --suspects
+#   artalized deep-audit approve <plan-id> --drop announce --cap <tokens>
+#   artalized deep-audit show <plan-id>
+#
+# The plan is built from history with no model call; only the approved plan
+# starts the `artalized/run-auditor` pipeline (on the mock binding here), under
+# the approved token cap, as a run of its own, so its cost never enters this
+# pipeline's runs. See doc/run-audit.md and the deep-audit-target section of
+# doc/demo.md.
+#
+# Topology:
+#
+#   [main] -> [prepare] -> [draft] -> [check:sub-validate] -> [deploy] -> [announce]
+#              (script)    (agent,     (nested sub-run)       (fails,      (script)
+#                           final_                             recovered
+#                           message)                           by the Agent
+#                                                              Watchdog)
+#
+# What the audit target shows:
+#   - The run-auditor's mock workflow places a verdict by an `audit-demo-<scope>`
+#     marker in the audited node's recorded input (a node id is lower-snake-case,
+#     so it cannot hold one), so each node carries the findings it is about:
+#       - `draft` carries the intent, efficiency and fit markers.
+#       - `check` runs `sub-validate` as a sub-run; the call site binds the
+#         correctness marker into the sub-run node's `analysis` input, so the
+#         correctness finding sits on the sub-run's node.
+#   - `deploy` fails and the pipeline-level `watchdog:` block recovers it, so the
+#     robustness scope has a watchdog recovery to judge; its input carries the
+#     robustness marker.
+#   - The auditor holds one agent session per node and judges the scopes of its
+#     chosen executions at once. The mock binding reports no token usage, so the
+#     cost reads `not measured` here; a real binding measures it per node.
+#
+# Handbook choices (doc/pipeline-authoring.md):
+#   - Node type selection: `script` for the deterministic steps, `agent` for the one
+#     node that needs judgement, `pipeline` to reuse `sub-validate`.
+#   - Session mode: `context: fresh` (the default) -- no later node needs `draft`'s
+#     session.
+#   - Agent session context: the engine's isolated environment applies, and the
+#     contract declares no tools.
+#   - Output delivery: `final_message` -- one small typed output and no tool use.
+
+pipeline:
+  id: deep-audit-target
+  pack: artalized/demo
+  binding_profile: mock
+  user_invocable: true
+
+  watchdog:
+    skill: mock:agent-watchdog-recovery
+    enabled: true
+    max_attempts: 1
+
+  nodes:
+    main:
+      uuid: 804b9bdc-35a4-481d-ba2d-d7f58744eca3
+      type: start
+      run_lane: main
+
+    prepare:
+      uuid: 8c48ac56-de9d-4ff8-9f84-9eba14be5818
+      type: script
+      script: echo "release notes for the deep-audit demo"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    draft:
+      uuid: 9d5b0a2c-4f1e-4c3a-8e7d-1a2b3c4d5e6f
+      type: agent
+      contract: deep-audit-summary
+      output_delivery: final_message
+      input:
+        upstream_output: "${nodes.prepare.output}"
+        text: "audit-demo-intent audit-demo-efficiency audit-demo-fit: summarise the release notes in one sentence"
+
+    check:
+      uuid: ab6c1b3d-5a2f-4d4b-9f8e-2b3c4d5e6f70
+      type: pipeline
+      pipeline: sub-validate
+      input:
+        upstream_output: "${nodes.draft.summary}"
+      inputs:
+        analysis: "audit-demo-correctness: ${nodes.draft.summary}"
+        environment: "demo"
+        strictness: "normal"
+
+    deploy:
+      uuid: bc7d2c4e-6b30-4e5c-8a9f-3c4d5e6f7081
+      type: script
+      script: demo/scripts/deploy_needs_recovery.py
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.check.verdict}"
+        audit_marker: "audit-demo-robustness"
+
+    announce:
+      uuid: cd8e3d5f-7c41-4f6d-9bab-4d5e6f708192
+      type: script
+      script: echo "[deep-audit-target] announce -- reached because the watchdog recovered deploy"
+      input:
+        upstream_output: "${nodes.deploy.output}"

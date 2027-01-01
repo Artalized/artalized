@@ -1,0 +1,79 @@
+# Reference pack example — named project-context presets for an isolated agent
+# environment (REQ-PIPELINE-124).
+#
+#   begin --> step --> override --> bare
+#
+# `agent_environment: isolated` loads nothing ambient. `context_sources` opts
+# the project's own context back in by preset name, so a pipeline does not have
+# to spell out file paths:
+#
+# - `project_memory`: the workspace `CLAUDE.md`.
+# - `local_memory`: the workspace `CLAUDE.local.md`.
+# - `rules`: the workspace `.claude/rules/*.md` files.
+#
+# Presets resolve leniently: a preset whose file the workspace does not hold is
+# skipped and reported, never a startup refusal (unlike `instruction_files`,
+# whose entries must exist). The block a framework manages inside a memory file
+# (between the tool's managed markers) is left out of the loaded text, and nothing
+# outside the workspace is ever read.
+#
+# Declared on the pipeline, `context_sources` is every AI-invoking node's
+# default: `step` inherits it. Declared on a node it replaces the default for
+# that node: `override` loads only `rules`, and `bare` declares `[]` and loads
+# no project context at all. A workspace can also set a default for nodes that
+# declare nothing in `.artalized/agent-context.yaml`; the precedence is node,
+# then pipeline, then workspace, and the run row records each node's effective
+# sources with the level they came from.
+#
+# Scope under `binding_profile: mock`: the mock agent runs no real session and
+# loads nothing, so this run proves the declarations parse, inherit, replace and
+# are recorded with their level, not loaded text. Switch to the `default`
+# binding (ai_tool `claude`) to load them into real sessions; because presets
+# never refuse, the pipeline starts in any workspace.
+
+pipeline:
+  id: example-context-presets
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: named agent context presets.'
+  keywords:
+    - reference
+    - example
+    - context
+    - presets
+  binding_profile: mock
+  agent_environment: isolated
+  context_sources:
+    - project_memory
+    - local_memory
+
+  nodes:
+    begin:
+      uuid: 6b8d5e0a-7f3c-4a52-9e1d-2c4f8a6b1d37
+      type: start
+      run_lane: main
+
+    step:
+      uuid: c41e9a72-35bd-4f08-a6c3-9d2e7b50f1a8
+      type: agent
+      contract: example-analyse
+      input:
+        text: "${nodes.begin.output}"
+
+    override:
+      uuid: 0f7a3c95-b8e2-4d16-8a4b-e3d95c1270fb
+      type: agent
+      contract: example-analyse
+      context_sources:
+        - rules
+      input:
+        text: "${nodes.step.output}"
+
+    bare:
+      uuid: a92d6b18-4e07-4c3f-b5a1-71f08e3d9c64
+      type: agent
+      contract: example-analyse
+      context_sources: []
+      result: true
+      input:
+        text: "${nodes.override.output}"

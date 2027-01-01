@@ -1,0 +1,60 @@
+# Reference pack example -- the Agent Watchdog repairing a HELPER script a node's wrapper runs
+# (REQ-PIPELINE-099).
+#
+# A generated wrapper node, such as a generated profile router, runs its real logic in
+# a helper script it reaches through the pack root: `"$ARTALIZED_PACK_ROOT"/scripts/<file>`. The
+# engine treats every file directly under its own pack's scripts directory that the node's script
+# runs this way as part of the node's installed sources: the failure evidence names it, the repair
+# worktree is staged with it, and a patched copy may carry it.
+#
+# Here `deploy` runs the installed wrapper `wrapped-deploy.sh`, whose helper
+# `wrapped-deploy-helper.sh` always exits non-zero. The bound repair pipeline
+# `example-watchdog-helper-patch` publishes a patched copy of the HELPER (never the wrapper), the
+# engine re-runs `deploy` with a shadow pack root that holds the patched helper where the installed
+# one would have been found, and `announce` runs afterward. Neither the wrapper nor the installed
+# helper is changed. Compare `example-watchdog-repair.yaml`, where the broken file is the node's own
+# script.
+#
+# Topology:
+#
+#   [main] --> [deploy] --> [announce]
+#                 (the wrapper's helper fails, is repaired by the bound
+#                  repair pipeline, re-run with the patched helper in force)
+
+pipeline:
+  id: example-watchdog-helper-repair
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the watchdog repairing a helper script.'
+  keywords:
+    - reference
+    - example
+    - watchdog
+    - repair
+  binding_profile: mock
+
+  watchdog:
+    pipeline: reference:example-watchdog-helper-patch
+    max_attempts: 1
+
+  nodes:
+    main:
+      uuid: e0bfc24a-b9ae-4688-8f54-7d088a41148a
+      type: start
+      run_lane: main
+
+    deploy:
+      uuid: b07cecf1-c680-49f8-a0e6-f2f5e4fcf3a0
+      type: script
+      script: reference:scripts/wrapped-deploy.sh
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    announce:
+      uuid: 5214c70d-ae86-4c67-be42-5a1fbe856932
+      type: script
+      script: echo "announce reached because the repaired helper succeeded"
+      input:
+        upstream_output: "${nodes.deploy.output}"

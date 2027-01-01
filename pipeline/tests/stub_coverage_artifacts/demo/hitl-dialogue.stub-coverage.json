@@ -1,0 +1,14 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "default": {
+      "expected_terminals": [
+        "ask_travel_mode"
+      ],
+      "forced_node": "",
+      "forced_value": ""
+    }
+  },
+  "pipeline": "hitl-dialogue"
+}

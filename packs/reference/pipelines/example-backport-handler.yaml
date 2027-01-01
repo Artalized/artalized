@@ -1,0 +1,63 @@
+# Reference pack example -- a backport handler, the target `example-provenance`
+# names in its `provenance:` block.
+#
+# A backport handler honours the backport contract the engine checks at startup:
+# it declares the inputs `diff` and `findings_entry` and the outputs
+# `source_changes`, `overlay` and `status` (`backported`, `overlay-only` or
+# `inexpressible`). This one is deliberately inert -- it always answers
+# `overlay-only` with an empty overlay -- because the point of the reference is
+# the declaration, not a real routing policy. A real handler classifies the
+# approved diff; see the backport pipeline of a companion pack for one.
+#
+# `user_invocable: false` keeps it out of the launcher: it is only ever invoked
+# by the pipeline improver, never started by hand.
+
+pipeline:
+  id: example-backport-handler
+  pack: artalized/reference
+  user_invocable: false
+
+  inputs:
+    diff:
+      type: text
+      label: "Approved unified diff of the generated pipeline"
+      source: external
+      default: ""
+    findings_entry:
+      type: text
+      label: "Findings entry of the improved target, as JSON"
+      source: external
+      default: "{}"
+
+  outputs:
+    source_changes:
+      type: string
+      value: "${nodes.handle.source_changes}"
+    overlay:
+      type: string
+      value: "${nodes.handle.overlay}"
+    status:
+      type: string
+      value: "${nodes.handle.status}"
+
+  nodes:
+    begin:
+      uuid: 1fd9c871-f594-400c-8092-d5dfd311955e
+      type: start
+      run_lane: main
+
+    handle:
+      uuid: 47da62a3-e36b-4f70-9258-1fd993d69ecb
+      type: script
+      command: echo "status=overlay-only"; echo "overlay=none"; echo "source_changes=none"
+      input:
+        upstream_output: "${nodes.begin.output}"
+        diff: "${pipeline.diff}"
+        findings_entry: "${pipeline.findings_entry}"
+      outputs:
+        status:
+          type: string
+        overlay:
+          type: string
+        source_changes:
+          type: string

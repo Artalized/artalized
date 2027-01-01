@@ -1,0 +1,48 @@
+# Demo pipeline -- a no-input script pipeline meant to run in the home project.
+#
+# The home project is the server's fixed registration for pipelines that belong
+# to no other project: its workspace is ~/.artalized/home/workspace/ and a run
+# in it carries no working directory. This pipeline gives that project something
+# to run. `demo/scripts/home_project_demo.py` copies it into the home workspace,
+# registers it there and triggers it.
+#
+# Topology:
+#
+#   [main] ──► [report] ──► [confirm]
+#
+# Behaviour (scripted, no LLM involved):
+#   1. [main]    -- manual trigger entry point
+#   2. [report]  -- prints the directory it runs in; inside the sandbox that is
+#                   the home workspace and nothing above it is reachable
+#   3. [confirm] -- echoes the upstream output, proving the run completed
+#
+# Authored per doc/pipeline-authoring.md: every step is deterministic, so every
+# node is a `script` node (the cheapest node type that fits) and no node has a
+# model tier or session mode to choose. The pipeline names no pack because the
+# home project has none installed by default.
+
+pipeline:
+  id: home-hello
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 2e7c68cf-0650-45fa-a865-9f3bf812402f
+      type: start
+      run_lane: main
+
+    report:
+      uuid: c8cdade5-b4de-43e2-8b02-b5b3248d4e14
+      type: script
+      script: echo "[home-hello] running in $(pwd)"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    confirm:
+      uuid: 511d37af-9783-4aa5-87ca-e68196f38fcf
+      type: script
+      script: echo "[home-hello] done"
+      input:
+        upstream_output: "${nodes.report.output}"

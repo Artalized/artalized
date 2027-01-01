@@ -1,0 +1,41 @@
+{
+  "intent": {
+    "version": 1,
+    "handbook_rules": []
+  },
+  "correctness": {
+    "version": 1,
+    "handbook_rules": []
+  },
+  "efficiency": {
+    "version": 1,
+    "handbook_rules": [
+      "node-granularity",
+      "session-mode",
+      "model-tier",
+      "fan-out-boundaries",
+      "agent-session-context",
+      "output-delivery",
+      "cost-consequences"
+    ]
+  },
+  "fit": {
+    "version": 1,
+    "handbook_rules": [
+      "node-type-selection",
+      "node-granularity",
+      "session-mode",
+      "model-tier",
+      "fan-out-boundaries",
+      "config-gating",
+      "agent-session-context",
+      "node-shape",
+      "output-delivery",
+      "recommended-defaults"
+    ]
+  },
+  "robustness": {
+    "version": 1,
+    "handbook_rules": []
+  }
+}

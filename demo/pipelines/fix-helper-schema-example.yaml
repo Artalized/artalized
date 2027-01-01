@@ -1,0 +1,36 @@
+# Demo target for the Editor Fix Helper, schema-validation class (REQ-UI-104).
+#
+# This file is deliberately NOT registered with the server: `announce` carries a
+# null `tools` value where the pipeline schema requires an array, so
+# `pipeline.write` / `pipeline.validate` refuse it with
+# "Schema validation failed: None is not of type 'array'" -- the exact error
+# the editor's save banner shows, and a file the server would never accept for
+# registration. demo/setup.sh copies it into .artalized/pipelines/ and
+# demo/scripts/editor_fix_helper_demo.py --class schema hands the error to the
+# `editor-fix-helper` pipeline. The helper's mock propose step
+# (packs/artalized/mock-workflows/fix-helper-propose.yaml) matches this file by
+# name and proposes an empty list.
+#
+# `user_invocable: false` keeps it out of the demo launcher and out of the
+# stub-run guard that exercises every launchable demo pipeline: it cannot run,
+# by design.
+
+pipeline:
+  id: fix-helper-schema-example
+  pack: artalized/demo
+  user_invocable: false
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: f1c0de00-0001-4a5b-8c6d-7e8f90123456
+      type: start
+      run_lane: main
+
+    announce:
+      uuid: f1c0de00-0002-4a5b-8c6d-7e8f90123456
+      type: script
+      script: echo "[fix-helper-schema-example] announce ran"
+      tools: null
+      outputs:
+        output: stdout

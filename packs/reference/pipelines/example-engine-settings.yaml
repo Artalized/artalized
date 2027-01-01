@@ -1,0 +1,82 @@
+# Copyright 2026 Dennis Logghe
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Reference pack example -- a setting only the engine provides, and a list-valued setting, in
+# isolation (REQ-PIPELINE-144).
+#
+# `engine.assistant` is the name of the assistant backend (`ai_tool`) of the binding this run
+# resolved. It needs no declaration in the sibling `.config.json`, it cannot be overridden or
+# sourced from a workspace file (the `engine.` prefix is reserved for the engine), and the run
+# record stores it with the origin `engine`. The same id is read three ways:
+#
+#   * a `when:` gate:       `config.engine.assistant == 'claude'`
+#   * a region condition:   `<!-- if: engine.assistant == "artalized-mock-agent" -->`
+#   * a text site:          `${config.engine.assistant}`
+#
+# A literal that names no registered backend is refused at startup, so a gate for a backend the
+# platform cannot run is never silently false. `categories` is a list-valued setting: a JSON
+# list in the sibling `.config.json` that renders as `feature, bug` (its items joined by `, `, as
+# the upstream workflow build renders a list), so `${categories}` is byte-identical to upstream.
+#
+# The pipeline's `binding_profile: mock` resolves the backend to `artalized-mock-agent`, so the
+# region is kept and the gate on `claude` is false: `real_backend_only` is skipped. Run it with
+# `--binding-profile default` (backend `claude`) and the outcome flips. The node run record
+# (`runs.get` `prompt_resolution`) shows the region and the substituted values.
+#
+# Topology:
+#
+#   [start:begin] --> [describe] --> [real_backend_only]
+#
+# Behaviour:
+#   1. [begin]             -- manual trigger entry point
+#   2. [describe]          -- agent whose text names the backend, a region on it and the list
+#   3. [real_backend_only] -- gated on the real backend; skipped on the mock backend
+
+pipeline:
+  id: example-engine-settings
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the engine-provided engine.assistant setting and a list setting.'
+  keywords:
+    - reference
+    - example
+    - config
+    - engine
+    - assistant
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 2c7a41e8-5d93-4f06-b8a2-91e3c60d7f15
+      type: start
+      run_lane: main
+
+    describe:
+      uuid: 6e90b3d4-17fa-4c28-a5d1-0b4f82e9c673
+      type: agent
+      prompt: |
+        This run uses the ${config.engine.assistant} backend. Categories: ${categories}.
+        <!-- if: engine.assistant == "artalized-mock-agent" -->
+        Answer from the scripted mock agent.
+        <!-- fi -->
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    real_backend_only:
+      uuid: a4f15c72-8b36-4e90-9d27-c3e68b1a05d4
+      type: agent
+      when: config.engine.assistant == 'claude'
+      prompt: Summarize the answer for the reader.
+      input:
+        answer: "${nodes.describe.output}"

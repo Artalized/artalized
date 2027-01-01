@@ -1,0 +1,40 @@
+# Demo pipeline — Travel Concierge interactive AGENT dialogue showcase.
+#
+# The agent-side counterpart to hitl-dialogue.yaml (which uses interactive
+# script nodes). A single interactive agent node holds a multi-turn
+# conversation with the human via the engine-shipped `human_input` MCP tool
+# (REQ-PIPELINE-048):
+#
+#   begin --> concierge (interactive agent)
+#
+# When a node is `interactive: true`, the engine starts its MCP server with
+# `--interactive`, advertising `human_input`. The agent asks the human a
+# question, the run pauses (hitl_needed) until the human replies through the
+# monitor, then the agent continues with the answer. `binding_profile: mock`
+# keeps out-of-the-box demo runs on the scripted mock workflow (no real LLM);
+# the mock scenario asks two questions then writes a trip plan.
+#
+# This pipeline is part of the demo project (artalized/demo). It is copied
+# into the demo workspace by demo/setup.sh and registered alongside the other
+# demo pipelines.
+
+pipeline:
+  id: agent-dialogue
+  pack: artalized/demo
+  binding_profile: mock
+  auto_start: false
+
+  nodes:
+    begin:
+      uuid: c1e8b4a2-7d63-4f51-9a08-2b46d9f3e1c7
+      type: start
+      run_lane: main
+
+    concierge:
+      uuid: e4a9d271-3b85-4c60-8f12-7a05c9e6b2d4
+      type: agent
+      interactive: true
+      contract: concierge
+      label: "Travel concierge dialogue"
+      input:
+        text: "${nodes.begin.output}"

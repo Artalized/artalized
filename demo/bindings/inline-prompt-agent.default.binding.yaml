@@ -1,0 +1,13 @@
+# Default binding for the demo `inline-prompt-agent` pipeline.
+#
+# Inline-prompt agent nodes do not declare contracts; they carry their
+# instructions directly in the pipeline YAML via the `prompt:` field
+# (REQ-PIPELINE-036). No `resolve:` entries are needed. The `ai_tool` field
+# selects the executable that receives the resolved prompt string as its -p
+# argument.
+
+binding:
+  pipeline: inline-prompt-agent
+  profile: default
+  ai_tool: claude
+  resolve: {}

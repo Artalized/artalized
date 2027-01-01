@@ -1,0 +1,13 @@
+# Mock wiring for the reference `example-agent-prompt-file` pipeline.
+#
+# The agent node takes its instructions from `prompt_file:` and carries no
+# `contract:`, so there is nothing to resolve. The binding exists to give the
+# pipeline a resolved `ai_tool` under the `mock` profile: the
+# artalized-mock-agent runs the contract-less agent and echoes its prompt, the
+# same path `example-interpolated-inputs` runs on.
+
+binding:
+  pipeline: example-agent-prompt-file
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

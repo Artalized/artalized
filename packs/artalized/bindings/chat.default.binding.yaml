@@ -1,0 +1,35 @@
+# Production wiring for the `chat` pipeline (the default profile -- this pipeline
+# declares no `binding_profile:` override in its YAML, so triggering it without an
+# explicit profile resolves here).
+#
+# Maps the `chat` contract to the co-located node bundle under
+# `packs/artalized/nodes/chat/` (`artalized:chat`), whose `context.md` carries the
+# agent's conversational instructions. Selects `claude` as the real ai_tool, so
+# triggering this pipeline out of the box drives an actual LLM conversation --
+# distinct from the reference/demo examples, which stay on `binding_profile: mock`.
+#
+# `streaming: true` invokes the tool with the streaming output format so each of the
+# agent's messages surfaces live in the run monitor as it is produced -- without it the
+# chat panel stays blank while the agent composes its next turn, which reads as a hang.
+#
+# `thinking_budget_tokens` enables extended thinking at the given budget, so the agent's
+# reasoning streams alongside its replies and the run monitor renders it as a distinct
+# "Thinking" segment -- the same live-visibility guarantee streaming gives the agent's
+# text and tool activity, extended to its internal reasoning.
+#
+# Model requirement: this knob only surfaces reasoning when the agent runs on a model
+# whose `claude` CLI stream-json output returns thinking text. Verified empirically:
+# opus-tier models (4.7/4.8) return `thinking` blocks with an empty body (display
+# defaults to "omitted"), so the reasoning segment would be dead code there; summarized-
+# display models (e.g. `claude-sonnet-4-6`) return real reasoning text. A binding does
+# not carry a model, so the chat pipeline pins `model: sonnet` on its agent node for
+# exactly this reason (see `packs/artalized/pipelines/chat.yaml`).
+
+binding:
+  pipeline: chat
+  profile: default
+  ai_tool: claude
+  streaming: true
+  thinking_budget_tokens: 8000
+  resolve:
+    chat: artalized:chat

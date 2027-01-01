@@ -1,0 +1,34 @@
+# E2E scenario for the reference deep-audit target (example-deep-audit, REQ-PIPELINE-152).
+#
+# The pipeline defines no audit construct of its own: the deep audit is planned
+# and approved after the fact, from recorded runs. This scenario exercises the run
+# the audit reads -- `fetch` fails and the Agent Watchdog recovers it, the marked
+# agent node completes, the nested noop:test sub-run completes. The approved deep
+# audit's end-to-end proof (plan, approval, verdicts, cap) is
+# server/tests/test_deep_audit_e2e.py.
+name: Reference — deep-audit target (plain run)
+description: >
+  Triggers example-deep-audit and asserts the watchdog recovers fetch, the marked
+  agent node and the nested check sub-run complete, and the run completes.
+pipeline: reference:pipelines/example-deep-audit.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: fetch
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: draft
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: check
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

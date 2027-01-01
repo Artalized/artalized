@@ -1,0 +1,24 @@
+{
+  "name": "monitor-observe",
+  "input": "target_run_id",
+  "description": "Autonomous Pipeline Monitor (REQ-PLATFORM-030): observes a target pipeline run's completed node outputs as they arrive via the MCP server, reasons freely about problems (no predefined trigger list), and queues or applies node-config amendments through propose_or_apply_node_amendment, routed by the target pipeline's own confidence_threshold. Loops until the target run reaches a terminal status, then reports a summary.",
+  "output": {
+    "summary": {
+      "type": "string"
+    },
+    "amendments_queued": {
+      "type": "number",
+      "required": false
+    },
+    "patches_applied": {
+      "type": "number",
+      "required": false
+    }
+  },
+  "tools": [
+    "read_input",
+    "list_target_run_node_outputs",
+    "propose_or_apply_node_amendment",
+    "write_output"
+  ]
+}

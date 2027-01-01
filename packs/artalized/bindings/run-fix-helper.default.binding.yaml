@@ -1,0 +1,10 @@
+# Production wiring for the `run-fix-helper` pipeline (REQ-PLATFORM-083). Maps the single
+# `run-fix-helper-propose` agent contract to its co-located node bundle and selects `claude`
+# as the real ai_tool. Everything else in the pipeline is deterministic script logic.
+
+binding:
+  pipeline: run-fix-helper
+  profile: default
+  ai_tool: claude
+  resolve:
+    run-fix-helper-propose: artalized:run-fix-helper-propose

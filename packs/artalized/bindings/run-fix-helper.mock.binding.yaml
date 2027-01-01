@@ -1,0 +1,9 @@
+# Mock wiring for the `run-fix-helper` pipeline: runs the propose agent from its scripted
+# mock workflow so the whole loop is deterministic with no live LLM.
+
+binding:
+  pipeline: run-fix-helper
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    run-fix-helper-propose: mock:run-fix-helper-propose

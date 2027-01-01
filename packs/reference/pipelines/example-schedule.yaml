@@ -1,0 +1,45 @@
+# Example prefab — a pipeline-level schedule declared in the pipeline's own YAML.
+#
+# The `schedule:` block is the whole feature: the server registers the cron
+# expression with its scheduler whenever it registers this pipeline (a pack
+# install, a referenced-pack registration or a direct registration) and again
+# after every restart, so the pipeline fires with no trigger from a client. The
+# YAML is the only source of the schedule — retiring or re-registering the
+# pipeline drops or replaces it, and a cron expression that is not valid 5-field
+# syntax refuses the pipeline at startup. A scheduled run supplies no inputs.
+#
+# The start node bounds overlap: one run at a time, and a tick that finds a run
+# active is dropped rather than queued behind it. This is distinct from a
+# `watch` node's `schedule` condition, which gates a mid-pipeline step.
+#
+# The schedule is hourly. To watch it fire, change the expression to
+# `"* * * * *"` and re-register the pipeline.
+
+pipeline:
+  id: example-schedule
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a pipeline-level schedule.'
+  keywords:
+    - reference
+    - example
+    - schedule
+    - cron
+
+  schedule:
+    cron: "0 * * * *"
+
+  nodes:
+    begin:
+      uuid: f845abbd-49b6-4b0b-9aee-8ee82c1370b8
+      type: start
+      run_lane: main
+      max_concurrent_runs: 1
+      on_cap_reached: drop
+
+    tick:
+      uuid: 6742e35a-d1ea-4aba-b098-bdd76eb39fe0
+      type: script
+      script: echo "[example-schedule] the declared schedule fired this run"
+      input:
+        upstream_output: "${nodes.begin.output}"

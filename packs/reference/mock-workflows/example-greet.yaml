@@ -1,0 +1,26 @@
+name: example-greet
+description: >
+  Interactive agent scenario for the reference pack. Asks the human two
+  questions via the human_input MCP tool (a multi-turn dialogue), then calls
+  write_output with the declared processed_output key -- the MCP-backed
+  typed-output capture path (REQ-PIPELINE-033) the engine collects and
+  validates against the binding-resolved contract at node exit. Each
+  human_input call pauses the run until the human responds, demonstrating
+  the engine-shipped human_input built-in (REQ-PIPELINE-048) without a real
+  LLM.
+stdout_delay_ms: 50
+stdout:
+  - "Starting conversation..."
+branches:
+  - default: true
+    steps:
+      - tool: human_input
+        args:
+          prompt: "Hello! What is your name?"
+      - tool: human_input
+        args:
+          prompt: "Nice to meet you. Where would you like to travel?"
+      - tool: write_output
+        args:
+          name: "processed_output"
+          value: "Planning a trip to ${human_response}."

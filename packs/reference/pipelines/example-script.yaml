@@ -1,0 +1,29 @@
+# Reference pack example — minimal `script` node in isolation.
+#
+# Demonstrates the deterministic `script` node type. The `script:` field is
+# resolved relative to the workspace root; an inline shell command is the
+# smallest possible reference.
+
+pipeline:
+  id: example-script
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a script node.'
+  keywords:
+    - reference
+    - example
+    - script
+    - node
+
+  nodes:
+    begin:
+      uuid: 5f050f5d-708f-48ed-b511-04c66f7d9640
+      type: start
+      run_lane: main
+
+    run:
+      uuid: 684b24b7-90d8-4e80-b50a-96e5cf849068
+      type: script
+      script: echo "[example-script] script node executed"
+      input:
+        upstream_output: "${nodes.begin.output}"

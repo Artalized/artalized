@@ -1,0 +1,17 @@
+name: example-shared-refine
+description: >
+  Minimal workflow scenario for the reference pack. Calls write_output with
+  the declared refined_output key. Second node of the shared-session chain
+  (example-shared-session): its pipeline node declares context: shared, so
+  the engine resumes describe's own session for this invocation rather than
+  starting a new one.
+stdout_delay_ms: 50
+stdout:
+  - "Refining description..."
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: "refined_output"
+          value: "Refined: ${input_preview}"

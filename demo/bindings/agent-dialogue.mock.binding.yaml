@@ -1,0 +1,22 @@
+# Mock wiring for the demo `agent-dialogue` pipeline.
+#
+# Maps the `concierge` contract to its scripted mock workflow under
+# `mock-workflows/` and selects the `artalized-mock-agent` executable. The mock
+# scenario calls `human_input` over the stdio MCP server exactly as a real
+# agent would, so the dialogue pause/resume runs deterministically without a
+# real LLM.
+#
+# `streaming: true` (REQ-PIPELINE-059) makes this the demo's out-of-the-box
+# example of an interactive agent node whose reasoning/tool-call activity
+# streams live between human_input turns -- reachable in the run monitor via
+# the node thread's "Show reasoning" toggle. `concierge.yaml` scripts
+# reasoning lines before each human_input step (and before the final
+# write_output) so a demo run has something to show once the toggle is on.
+
+binding:
+  pipeline: agent-dialogue
+  profile: mock
+  ai_tool: artalized-mock-agent
+  streaming: true
+  resolve:
+    concierge: mock:concierge

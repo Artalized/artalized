@@ -1,0 +1,27 @@
+# E2E scenario for the reference `batch` construct (example-batch).
+#
+# Defining construct: a batch-mode single-shot agent node inside a parallel
+# fan-out. Under the `mock` binding profile it runs on the scripted mock backend
+# (no Message Batches job, no wait): every branch completes and the run
+# completes.
+name: Reference — batch node
+description: >
+  Triggers example-batch under the mock profile and asserts the batch-mode
+  agent node completes without waiting and the run completes.
+pipeline: reference:pipelines/example-batch.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: translate
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: report
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

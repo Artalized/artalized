@@ -1,0 +1,45 @@
+name: analyse
+description: >
+  Simulates an AI analysis of user input. Emits a typed-output JSON payload on
+  stdout (the captured output blob the engine validates against the
+  binding-resolved contract's typed 'analysis_report' key), writes a draft with
+  analysis variables for the downstream HITL gate, and persists the analysis
+  output via write_output.
+stdout_delay_ms: 80
+stdout:
+  - '{"analysis_report": "Scope looks well-defined; no regressions identified; confidence high."}'
+branches:
+  # The FAIL_VALIDATE sentinel documented in doc/demo.md drives the pipeline's
+  # validation_failed branch. The downstream `validate` node reads this node's
+  # captured stdout blob, so the sentinel has to survive the analysis: a branch
+  # that emitted the clean default report would swallow it and leave the failure
+  # path unreachable. The payload stays a typed-output object because the
+  # `analyse` contract declares `analysis_report`.
+  - contains: "FAIL_VALIDATE"
+    stdout:
+      - '{"analysis_report": "FAIL_VALIDATE - requested failure sentinel found in the change description."}'
+    steps:
+      - tool: write_draft
+        args:
+          type: variables
+          variables:
+            summary: "Analysis of: ${input_preview}"
+            status: "blocked"
+            confidence: "low"
+      - tool: write_output
+        args:
+          name: "analysis_report"
+          value: "## Analysis\n\nInput received:\n\n> ${input}\n\nFAIL_VALIDATE - requested failure sentinel found in the change description."
+  - default: true
+    steps:
+      - tool: write_draft
+        args:
+          type: variables
+          variables:
+            summary: "Analysis of: ${input_preview}"
+            status: "reviewed"
+            confidence: "high"
+      - tool: write_output
+        args:
+          name: "analysis_report"
+          value: "## Analysis\n\nInput received:\n\n> ${input}\n\nScope looks well-defined. No regressions identified. Confidence: high."

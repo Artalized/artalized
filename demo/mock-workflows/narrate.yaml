@@ -1,0 +1,21 @@
+name: narrate
+description: >
+  Simulates a streaming AI agent. Emits several reasoning / tool-call lines on
+  stdout with a per-line delay so the streaming binding splits them into ordered
+  incremental output chunks that appear live in the run monitor. The final line
+  is the typed-output JSON payload the engine validates against the
+  binding-resolved contract's 'narration' key. Also persists the narration via
+  write_output.
+stdout_delay_ms: 120
+stdout:
+  - "Reasoning: reading the request to decide how to narrate it."
+  - "Reasoning: outlining the three key points to cover."
+  - "[tool] write_output — persisting the composed narration."
+  - '{"narration": "Narrated the request in three streamed reasoning steps."}'
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: "narration"
+          value: "Narration of: ${input_preview}"

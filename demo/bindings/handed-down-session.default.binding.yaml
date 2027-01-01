@@ -1,0 +1,16 @@
+# Production wiring for the demo `handed-down-session` pipeline.
+#
+# Maps `plan`'s `analyse` contract to a real workflow implementation under
+# `acme:<name>`. The real workflow file is not shipped by the demo
+# pack; this binding exists so a target deployment with the `acme`
+# pack installed can drive the pipeline through `claude` end-to-end,
+# including an actual handed-down resumed session for the callee -- the one
+# thing the mock profile cannot demonstrate. The demo drives it via the
+# `mock` profile instead.
+
+binding:
+  pipeline: handed-down-session
+  profile: default
+  ai_tool: claude
+  resolve:
+    analyse: acme:analyse

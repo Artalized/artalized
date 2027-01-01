@@ -1,0 +1,65 @@
+# Reference pack example -- the pipeline-level `model:` default and
+# shared/fork model inheritance in isolation (REQ-PIPELINE-095).
+#
+#   begin --> base (no model: takes the pipeline default, haiku)
+#                \-> continued (shared, declares sonnet + model_reason)
+#                \-> branched  (fork, no model: inherits base's haiku)
+#
+# - The pipeline-level `model: haiku` applies to every AI-invoking node that
+#   declares no model of its own.
+# - `continued` names its own `model: sonnet`; because it continues `base`'s
+#   session on a different model, startup warns that the base's prompt cache
+#   is lost unless `model_reason:` is declared, as it is here.
+# - `branched` forks `base` and declares no model, so it inherits the base
+#   session's model rather than silently switching.
+#
+# Scope under `binding_profile: mock`: the mock agent ignores the model tier,
+# so this run exercises the declarations and startup validation only; the
+# resolution itself is covered by `pipeline/tests/test_pipeline_model.py`.
+
+pipeline:
+  id: example-pipeline-model
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the pipeline-level model default.'
+  keywords:
+    - reference
+    - example
+    - model
+    - default model
+  binding_profile: mock
+  model: haiku
+
+  nodes:
+    begin:
+      uuid: d40377ad-2933-462f-81d5-473c9aa58a27
+      type: start
+      run_lane: main
+
+    base:
+      uuid: d9e99b67-c400-4181-b511-57c52687e72b
+      type: agent
+      contract: example-analyse
+      input:
+        text: "${nodes.begin.output}"
+
+    continued:
+      uuid: b7338274-a9f2-4875-86f2-4f00baa36a4c
+      type: agent
+      contract: example-analyse
+      context: shared
+      base_session: base
+      model: sonnet
+      model_reason: the continuation needs judgement the base tier cannot give
+      input:
+        text: "${nodes.base.output}"
+
+    branched:
+      uuid: 2facbd02-05a5-4cd7-bed9-4badd810ece3
+      type: agent
+      contract: example-analyse
+      context: fork
+      base_session: base
+      result: true
+      input:
+        text: "${nodes.base.output}"

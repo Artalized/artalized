@@ -1,0 +1,9 @@
+# Mock wiring for `review-changes`, used by the automated tests and never selected by default. It
+# maps the contract to its scripted mock workflow, so the pipeline runs without a model.
+
+binding:
+  pipeline: review-changes
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    review-changes: mock:review-changes

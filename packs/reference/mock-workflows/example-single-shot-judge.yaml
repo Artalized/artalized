@@ -1,0 +1,9 @@
+name: example-single-shot-judge
+description: >
+  Scripted stand-in for the single-shot judge agent_router node under the mock
+  binding. Outputs the first branch key to stdout. No MCP tools are called.
+stdout:
+  - "approved"
+branches:
+  - default: true
+    steps: []

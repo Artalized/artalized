@@ -1,0 +1,16 @@
+# Mock wiring for the demo `forked-review` pipeline.
+#
+# Maps both contracts to their scripted mock workflows under
+# `mock-workflows/` and selects the `artalized-mock-agent` executable, for
+# deterministic demo and CI runs without a real LLM. The mock agent runs no
+# real session, so this proves the forks, isolation and tool sets are
+# declared and validated; the `default` binding applies them to real
+# `claude` sessions.
+
+binding:
+  pipeline: forked-review
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    analyse: mock:analyse
+    narrate: mock:narrate

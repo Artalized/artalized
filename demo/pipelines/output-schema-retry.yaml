@@ -1,0 +1,69 @@
+# Demo pipeline — output-schema retry (REQ-PIPELINE-033 AC-008), and its
+# REQ-PIPELINE-082 ledger consequence: a single node run spans more than one
+# `node_run_usage` invocation.
+#
+# Topology:
+#
+#   [begin] ──► [summarise] ──► [publish]
+#                (agent, contract-
+#                based, retries
+#                once on a
+#                schema-invalid
+#                first attempt)
+#
+# `summarise` declares its typed output schema (`summary`, required) in its
+# contract file (demo/contracts/summarise.json), resolved to the
+# `mock:flaky-summary` scenario by this pipeline's binding
+# (binding_profile: mock). The scenario's first invocation writes no output
+# at all -- schema validation fails on the missing required `summary` key.
+# The engine's AC-008 bounded retry re-invokes the SAME session with the
+# validation error appended to the prompt and records the retry as its own
+# `output_schema_retry` ledger row (REQ-PIPELINE-082 AC-001), reusing
+# `summarise`'s node_run_id rather than overwriting the first attempt's row.
+# The scenario's other branch recognises the injected
+# "failed schema validation" text and writes the required key, so the node
+# completes successfully on its second attempt.
+#
+# The run monitor therefore shows `summarise` with an "x2" invocation badge:
+# one ledger row for the initial schema-invalid attempt and one for the
+# corrective retry, each independently inspectable via the Overview tab's
+# Invocations sub-section (REQ-PIPELINE-082 AC-004) -- exactly the "more than
+# one invocation" surface `doc/demo.md` describes for this pipeline. No new
+# NodeType or node-type field is introduced: this pipeline exercises the
+# existing contract-based agent node and the existing AC-008 retry path
+# (REQ-PIPELINE-033), only under the `mock:flaky-summary` scenario added
+# alongside it.
+#
+# This pipeline is part of the demo project (artalized/demo). It declares no
+# `inputs:`, so `artalized run output-schema-retry` (and
+# demo/scripts/trigger_and_watch.py) can trigger it with no input, per this
+# repo's no-input-pipeline convention for a demo trigger target.
+
+pipeline:
+  id: output-schema-retry
+  pack: artalized/demo
+  binding_profile: mock
+  auto_start: false
+
+  nodes:
+    begin:
+      uuid: 4f0d8b1c-6a2e-4c9f-8b3d-1e5a7c9f2d63
+      type: start
+      run_lane: main
+
+    summarise:
+      uuid: 7a3c1e5f-9b4d-4a8e-8c1f-3d6a9c2e5b74
+      type: agent
+      contract: summarise
+      label: "Summarise (retries once on schema-invalid output)"
+      input:
+        text: "${nodes.begin.output}"
+
+    publish:
+      uuid: 8b4d2f60-0c5e-4b9f-9d20-4e7b0d3f6c85
+      type: script
+      result: true
+      label: "Publish (runs once, after the retry settles)"
+      script: echo "[output-schema-retry] publish — summarise settled after its retry"
+      input:
+        upstream_output: "${nodes.summarise.summary}"

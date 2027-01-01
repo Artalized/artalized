@@ -1,0 +1,45 @@
+# Reference pack example — `merge` primitive emphasis.
+#
+# The `merge` node only exists in conjunction with an upstream `fan-out`
+# (REQ-PIPELINE-012 AC-006). There is no "merge in isolation" because the
+# merge depends on the fan-out's instance rows for its synchronisation
+# gate. This example replicates the smallest static fan-out + merge so the
+# "one minimal pipeline per construct" rule (TRD "Demo Is the Living
+# Reference") has a dedicated entry for the merge construct as well.
+#
+# Read this alongside `example-fan-out-static.yaml`: the structural payload
+# is the same; the focus here is the merge node itself. The merge does not
+# start until every spawned branch has reached a terminal state; it
+# produces no aggregated output.
+
+pipeline:
+  id: example-merge
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the merge primitive.'
+  keywords:
+    - reference
+    - example
+    - merge
+    - join
+
+  nodes:
+    begin:
+      uuid: 0a40388b-44a1-493f-acde-f9d866404629
+      type: start
+      run_lane: main
+
+    regions:
+      uuid: a6792430-8ac1-4c8f-a693-d38b2fe5c1b7
+      type: fan-out
+      items:
+        - one
+        - two
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    sync:
+      uuid: 2a51949b-e987-4130-aedf-372bd24a08c0
+      type: merge
+      input:
+        upstream_output: "${nodes.regions.output}"

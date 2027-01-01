@@ -1,0 +1,6 @@
+{
+  "name": "artalized-pipeline-optimizer",
+  "input": "text",
+  "description": "Analyzes a single existing Artalized pipeline YAML across model sizing, context mode, DAG structure, and additional_context prompt quality, grounding findings in SQLite execution history when available, and writes an optimized YAML plus per-change, per-class rationale alongside the source. Never overwrites the source. Never applies, registers, or runs a proposed change -- that is the developer's decision. Declares no typed output -- the artifacts are the files written next to the source, not a value routed downstream.",
+  "tools": []
+}

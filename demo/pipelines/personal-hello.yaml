@@ -1,0 +1,59 @@
+# Demo pipeline -- a no-LLM script pipeline that lives in a personal pack.
+#
+# A personal pack source holds the operator's own packs and the server resolves it
+# for every registered project, so a pipeline kept there once runs in each of them
+# with no install and no copy into the project. `demo/scripts/personal_pack_demo.py`
+# builds a demo-owned personal source (never the operator's real
+# ~/.artalized/packs), puts this file into its `demo-personal` pack and checks what
+# the server then reports and runs.
+#
+# Topology:
+#
+#   [main] ──► [where] ──► [confine]
+#
+# Behaviour (scripted, no LLM involved):
+#   1. [main]    -- manual trigger entry point
+#   2. [where]   -- prints the directory it runs in: the project's own workspace,
+#                   not the personal source the pipeline is defined in
+#   3. [confine] -- tries to write into its own pack directory in the personal
+#                   source and reports the refusal: the sandbox grants a personal
+#                   pack read-only access to itself and nothing else
+#
+# `confine` is the pack's own scripts/confine.sh (demo/scripts/personal_confine.sh), so the
+# engine exports ARTALIZED_PACK_ROOT for it and the sandbox applies the pack's read grant.
+#
+# Authored per doc/pipeline-authoring.md: every step is deterministic, so every
+# node is a `script` node (the cheapest node type that fits) and no node has a
+# model tier or session mode to choose.
+
+pipeline:
+  id: personal-hello
+  user_invocable: true
+  description: Say hello from a personal pack and report where it ran.
+  keywords:
+    - personal pack
+    - hello
+
+  nodes:
+    main:
+      uuid: 7b1f2d6e-3a54-4c08-9e61-0d2f8a4c5b19
+      type: start
+      run_lane: main
+
+    where:
+      uuid: 0c9e4a37-82d1-4f6b-a5c3-6e17b2d90f48
+      type: script
+      script: echo "[personal-hello] running in $(pwd)"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    confine:
+      uuid: d46a81f5-1b7c-4e92-83a0-c5f3e7092b6d
+      type: script
+      script: demo-personal:scripts/confine.sh
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.where.output}"

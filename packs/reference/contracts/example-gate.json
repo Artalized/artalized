@@ -1,0 +1,15 @@
+{
+  "name": "example-gate",
+  "input": {
+    "processed_output": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "branch_key": {
+      "type": "string"
+    }
+  },
+  "description": "Agent-router contract for the reference pack \u2014 routes the upstream output to one of two branches ('approved' or 'rejected'). The 'processed_output' input is typed (REQ-PIPELINE-053) to demonstrate startup cross-node type-compatibility validation: in the shipped example-agent-router pipeline it is fed by the 'analyse' script node's typed 'processed_output: string' output, a compatible wiring genuinely exercised end-to-end.",
+  "tools": []
+}

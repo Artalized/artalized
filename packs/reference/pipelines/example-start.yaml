@@ -1,0 +1,22 @@
+# Reference pack example — minimal `start` node in isolation.
+#
+# Demonstrates the `start` node construct: a manual trigger entry point. The
+# `run_lane:` field identifies the lane the run executes on. A pipeline with a
+# single `start` node and no downstream is the smallest valid pipeline.
+
+pipeline:
+  id: example-start
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a start node.'
+  keywords:
+    - reference
+    - example
+    - start
+    - node
+
+  nodes:
+    begin:
+      uuid: b2914b58-4c3a-43e8-a9bc-45f9805b59ef
+      type: start
+      run_lane: main

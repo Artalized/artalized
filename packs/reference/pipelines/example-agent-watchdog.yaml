@@ -1,0 +1,83 @@
+# Reference pack example — the pipeline-level `watchdog:` block in isolation
+# (REQ-PIPELINE-060).
+#
+# Demonstrates the Agent Watchdog: an optional, run-level `watchdog:` block
+# (analogous to `schedule:`, not a positional DAG node) that binds a recovery
+# skill invoked whenever a node reaches a terminal failed state from an
+# unhandled runtime failure, after its own retry budget is exhausted. On
+# success the recovered node carries a durable "recovered-with-synthetic-output"
+# marker and the run proceeds to the next node instead of failing terminally.
+#
+# Distinct from the unrelated `watch:`-node condition monitor -- which this
+# codebase separately calls the "server watchdog" -- see
+# example-conditional-watchdog.yaml for that one.
+#
+# `binding_profile: mock` keeps this pipeline runnable out of the box: the
+# bound recovery skill `mock:example-agent-watchdog-recovery` resolves to a
+# scripted mock workflow that always signals high confidence, so the
+# recovery cycle runs deterministically without a real LLM.
+#
+# REQ-PIPELINE-063: the `watchdog:` block below also isolates the
+# `max_attempts`/`max_budget` cap fields, set to the API-METERED profile
+# (`max_attempts: 2`, `max_budget: 5000`) -- the subscription-default
+# profile is `max_attempts: 1` with `max_budget` left unset (both omitted
+# entirely resolves to that same default). Because this scenario's mock
+# skill always signals high confidence on the first try, `deploy` still
+# recovers on attempt 1 and the extra attempt/budget headroom goes unused --
+# see demo/pipelines/agent-watchdog-unrecoverable.yaml for the sibling
+# scenario where a second attempt actually runs.
+#
+# Topology:
+#
+#   [main] ──► [deploy] ──► [announce]
+#                 (fails,
+#                  recovered by
+#                  the Agent Watchdog)
+#
+# Nodes used:
+#   start   — manual trigger entry point
+#   script  — deterministic terminal failure (deploy), and a success marker
+#             (announce) reached only because recovery succeeded
+#   watchdog — the pipeline-level recovery block (not a node)
+
+pipeline:
+  id: example-agent-watchdog
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the pipeline-level watchdog block.'
+  keywords:
+    - reference
+    - example
+    - watchdog
+    - agent
+  binding_profile: mock
+
+  watchdog:
+    skill: mock:example-agent-watchdog-recovery
+    enabled: true
+    # API-metered profile (REQ-PIPELINE-063 AC-001) -- the subscription
+    # default equivalent is `max_attempts: 1` with `max_budget` omitted.
+    max_attempts: 2
+    max_budget: 5000
+
+  nodes:
+    main:
+      uuid: 9f0a1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c
+      type: start
+      run_lane: main
+
+    deploy:
+      outputs:
+        output: "stdout"
+      uuid: af1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d
+      type: script
+      script: exit 2
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    announce:
+      uuid: bf2c3d4e-5f6a-7b8c-9d0e-1f2a3b4c5d6e
+      type: script
+      script: echo "announce reached because the watchdog recovered deploy"
+      input:
+        upstream_output: "${nodes.deploy.output}"

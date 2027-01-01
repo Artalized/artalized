@@ -1,0 +1,9 @@
+# Mock wiring for the e2e-personal `quick-commit` pipeline: the agent node runs the
+# scripted mock workflow of the same name (no LLM credentials, no network).
+
+binding:
+  pipeline: quick-commit
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    e2e-commit-message: mock:e2e-commit-message

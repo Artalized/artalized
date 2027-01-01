@@ -1,0 +1,120 @@
+{
+  "name": "reference",
+  "description": "One minimal pipeline per node construct, plus example lines of work and a generator, run on scripted mock workflows.",
+  "version": "0.1.0",
+  "supported_artalized_version": ">=0.1.0, <0.2.0",
+  "requires": [
+    "node.group"
+  ],
+  "line_of_work": {
+    "key": {
+      "from": "input",
+      "name": "item"
+    },
+    "stages": [
+      {
+        "name": "plan",
+        "pipelines": [
+          "example-line-of-work-plan"
+        ]
+      },
+      {
+        "name": "build",
+        "pipelines": [
+          "example-line-of-work-build"
+        ]
+      }
+    ],
+    "edges": {
+      "from": "input",
+      "name": "depends_on"
+    }
+  },
+  "config_sources": {
+    "files": [
+      {
+        "file": ".artalized/reference/config.json",
+        "scope": "project"
+      },
+      {
+        "file": ".artalized/reference/user-config.json",
+        "scope": "user",
+        "external": true,
+        "conditions": [
+          {
+            "key": "footprint",
+            "op": "!=",
+            "literal": "shared",
+            "operand_files": [
+              ".artalized/reference/config.json"
+            ],
+            "absent_value": "local"
+          }
+        ],
+        "locations": [
+          {
+            "footprint": "local",
+            "path": ".artalized/reference/user-config.json",
+            "kind": "in-tree",
+            "order": 1
+          },
+          {
+            "footprint": "none",
+            "path": ".artalized/reference/user-config.json",
+            "kind": "in-tree",
+            "order": 1
+          },
+          {
+            "footprint": "none",
+            "path": "<companion-directory>/user-config.json",
+            "kind": "companion",
+            "order": 2,
+            "find": "printf '%s\\n' \"$PWD/.artalized/reference/companion\""
+          }
+        ]
+      }
+    ],
+    "location_selector": {
+      "key": "footprint",
+      "operand_files": [
+        ".artalized/reference/config.json"
+      ],
+      "absent_value": "local"
+    },
+    "settings": {
+      "report_style": {
+        "key": "report.style",
+        "values": [
+          "brief",
+          "detailed"
+        ]
+      }
+    }
+  },
+  "generator": {
+    "pack": "reference-generated",
+    "requires": [
+      "edge_input.required"
+    ],
+    "command": [
+      "python",
+      "generator/generate.py",
+      "--output",
+      "{output}"
+    ],
+    "inputs": {
+      "paths": [
+        ".artalized/reference-generator/input.json"
+      ],
+      "settings": [
+        "reference_generator.greeting"
+      ]
+    },
+    "runtime_paths": [
+      ".artalized/reference-generator/runtime/greet.sh"
+    ],
+    "executables": [
+      "reference-greet"
+    ]
+  }
+}

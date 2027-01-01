@@ -1,0 +1,46 @@
+# Reference pack example — the per-binding `thinking_budget_tokens` runtime mode in isolation.
+#
+# Demonstrates surfacing an agent's extended-thinking (reasoning) output to the
+# run monitor as a distinct segment. The construct is a new field carried by the
+# binding: when the resolved binding sets a positive `thinking_budget_tokens`
+# (alongside `streaming: true`), the engine enables extended thinking on the
+# agent tool, parses each `thinking` block out of the streaming events, tags it
+# with the `[thinking] ` marker, emits it over the run-monitor websocket, and
+# persists it for post-run replay. Thinking is rendered as a visually distinct,
+# subdued segment — separate from answer text and tool-call activity — and is
+# never folded into the structured final result. `binding_profile: mock` keeps
+# out-of-the-box demo runs on the scripted mock workflow (no real LLM required);
+# the mock binding sets both flags and the mock workflow scripts `[thinking] `
+# lines so the demo shows a reasoning segment accumulating live.
+#
+# Real-deployment note: extended thinking text is only surfaced by the `claude`
+# CLI's stream-json output on models whose thinking display defaults to
+# summarized (e.g. `claude-sonnet-4-6`). On opus-tier models (4.7/4.8) the CLI
+# returns thinking blocks with empty text, so a real deployment of this construct
+# must run the agent node on a summarized-display model — see the co-shipped
+# `.default.binding.yaml` and the `chat` pipeline (which pins `model: sonnet`).
+
+pipeline:
+  id: example-agent-thinking
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: per-binding thinking budget for an agent node.'
+  keywords:
+    - reference
+    - example
+    - thinking
+    - agent
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 8700ac31-3065-4282-b81f-6bbd7ecbc40a
+      type: start
+      run_lane: main
+
+    reason:
+      uuid: 17090f42-52df-4a0b-a6be-c3da4e88af21
+      type: agent
+      contract: example-thinking-reason
+      input:
+        text: "${nodes.begin.output}"

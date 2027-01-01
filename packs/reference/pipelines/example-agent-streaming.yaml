@@ -1,0 +1,36 @@
+# Reference pack example — the per-binding `streaming` runtime mode in isolation.
+#
+# Demonstrates live streaming of agent reasoning/tool-call output to the run
+# monitor. The construct is a new runtime mode carried by the binding: when the
+# resolved binding sets `streaming: true`, the engine invokes the agent tool
+# with a streaming output format, parses each incremental event into
+# human-readable reasoning/tool-call text, emits it over the run-monitor
+# websocket, and persists it for post-run replay. The final structured node
+# output is unchanged. `binding_profile: mock` keeps out-of-the-box demo runs on
+# the scripted mock workflow (no real LLM required); the mock binding sets the
+# streaming flag so the demo shows accumulating agent output.
+
+pipeline:
+  id: example-agent-streaming
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: per-binding streaming mode for an agent node.'
+  keywords:
+    - reference
+    - example
+    - streaming
+    - agent
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 4f2a1d90-6c3b-4e17-9a2d-1b8e5c0f7a44
+      type: start
+      run_lane: main
+
+    reason:
+      uuid: 9c8b7a65-2d14-4f39-8e0b-3a6d5c1e2f77
+      type: agent
+      contract: example-stream-reason
+      input:
+        text: "${nodes.begin.output}"

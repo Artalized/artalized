@@ -1,0 +1,25 @@
+# Production wiring for the example `example-agent-thinking` pipeline.
+#
+# Maps the agent node's `example-thinking-reason` contract to a real workflow
+# under `acme:<name>` and selects the `claude` tool with `streaming: true`
+# plus `thinking_budget_tokens` so a target deployment invokes the tool with the
+# streaming output format, enables extended thinking, and surfaces each reasoning
+# block live in the run monitor as a distinct `[thinking]` segment. The real
+# workflow file is not shipped by the reference pack; the demo drives the
+# pipeline via the `mock` profile.
+#
+# Model requirement: the `claude` CLI only surfaces thinking text in its
+# stream-json output on models whose thinking display defaults to summarized
+# (e.g. `claude-sonnet-4-6`); opus-tier models (4.7/4.8) return thinking blocks
+# with empty text. A real deployment of this construct must therefore pin the
+# agent node to a summarized-display model (`model: sonnet`), as the shipping
+# `chat` pipeline does — a binding does not carry the model.
+
+binding:
+  pipeline: example-agent-thinking
+  profile: default
+  ai_tool: claude
+  streaming: true
+  thinking_budget_tokens: 8000
+  resolve:
+    example-thinking-reason: acme:example-thinking-reason

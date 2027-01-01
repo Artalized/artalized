@@ -1,0 +1,35 @@
+# Demo target for the Editor Fix Helper's "fix that does not clear the error"
+# path (REQ-UI-104 AC-004).
+#
+# Like fix-helper-schema-example.yaml this file is schema-invalid
+# (a null `tools` value) and is NOT registered. The error text the demo script hands
+# the helper carries the marker DEMO-NONCLEARING, which makes the helper's mock
+# propose step rename the marker comment below and nothing else. The approved
+# fix therefore applies cleanly, but the re-check still reports the schema
+# error, so the editor (and the demo script) say "still reported" instead of
+# "resolved".
+#
+# `user_invocable: false` keeps it out of the demo launcher and out of the
+# stub-run guard that exercises every launchable demo pipeline: it cannot run,
+# by design.
+
+# DEMO-NONCLEARING-OLD
+pipeline:
+  id: fix-helper-nonclearing-example
+  pack: artalized/demo
+  user_invocable: false
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: f1c0de00-0021-4a5b-8c6d-7e8f90123456
+      type: start
+      run_lane: main
+
+    announce:
+      uuid: f1c0de00-0022-4a5b-8c6d-7e8f90123456
+      type: script
+      script: echo "[fix-helper-nonclearing-example] announce ran"
+      tools: null
+      outputs:
+        output: stdout

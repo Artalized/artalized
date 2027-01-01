@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "agent-starts-in-the-declared-directory": {
+      "mode": "snapshot-only",
+      "description": "The agent node starts in the directory its working_directory expression resolves to.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {
+              "message": "seed",
+              "files": {
+                "README.md": "reference exercise\n"
+              }
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "type": "run_status",
+          "equals": "completed"
+        }
+      ],
+      "binding_profile": "mock"
+    }
+  }
+}

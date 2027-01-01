@@ -1,0 +1,10 @@
+# Default binding for the reference `example-watchdog-integration` pipeline (the pipeline whose watchdog names an integration pipeline).
+#
+# The pipeline has no agent or agent_router nodes (start and script only), so `resolve:` stays empty;
+# `ai_tool` is what a nested or recovery invocation under this profile would run.
+
+binding:
+  pipeline: example-watchdog-integration
+  profile: default
+  ai_tool: claude
+  resolve: {}

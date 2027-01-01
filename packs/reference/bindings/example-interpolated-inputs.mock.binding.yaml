@@ -1,0 +1,12 @@
+# Mock binding for the reference `example-interpolated-inputs` pipeline.
+#
+# Both nodes are inline-prompt agents; no `resolve:` entries are needed
+# because there are no skill contracts to resolve. The `ai_tool` field
+# selects the artalized-mock-agent executable so the pipeline runs without a
+# real LLM.
+
+binding:
+  pipeline: example-interpolated-inputs
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

@@ -1,0 +1,13 @@
+# Mock wiring for the `chat` pipeline -- used only by the automated e2e test
+# scenario (packs/artalized/tests/chat.yaml), never selected by default.
+#
+# Maps the `chat` contract to its scripted mock workflow under `mock-workflows/`
+# and selects the `artalized-mock-agent` executable, so the multi-turn `human_input`
+# loop can be exercised deterministically in CI without a live LLM.
+
+binding:
+  pipeline: chat
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    chat: mock:chat

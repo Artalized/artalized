@@ -1,0 +1,12 @@
+# Mock wiring for the example `example-workflow` pipeline.
+#
+# Maps the `example-analyse` contract to its scripted mock workflow under
+# `mock-workflows/` and selects the `artalized-mock-agent` executable. Used
+# for deterministic demo and CI runs that do not require a real LLM.
+
+binding:
+  pipeline: example-workflow
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

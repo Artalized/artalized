@@ -1,0 +1,10 @@
+# Production wiring for the `pipeline-supervisor` pipeline (REQ-CLI-035): the one agent node, the
+# classifier, runs on the real `claude` ai_tool from its co-located node bundle under
+# `packs/artalized/nodes/`. Every other node of the pipeline is a deterministic script.
+
+binding:
+  pipeline: pipeline-supervisor
+  profile: default
+  ai_tool: claude
+  resolve:
+    pipeline-supervisor-classify: artalized:pipeline-supervisor-classify

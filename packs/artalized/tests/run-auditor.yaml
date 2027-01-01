@@ -1,0 +1,28 @@
+# E2E scenario for the run auditor pipeline (REQ-PIPELINE-107).
+#
+# Proves the pipeline itself -- node graph, contract, mock binding, mock
+# workflow, dynamic fan-out over a JSON array -- registers, triggers and
+# completes under the mock profile: one item per node execution, each listing the
+# scopes it needs judged -- one plain execution (passes) and one carrying the
+# `audit-demo-fit` marker (a fit finding). The server-side planning and ingestion of the
+# verdicts are covered by server/tests; the end-to-end audited run is the
+# reference pipeline's scenario.
+name: Artalized -- Run Auditor (two audit items)
+description: >
+  Triggers run-auditor under the mock profile with two audit items (two node
+  executions, one judged on two scopes) and asserts
+  the audit node completes and the run completes.
+pipeline: artalized:pipelines/run-auditor.yaml
+agent: mock
+steps:
+  - trigger:
+      inputs:
+        audit_items: '[{"item_id": "nr-1", "node_run_id": "nr-1", "node_id": "build", "node_type": "agent", "scopes": [{"scope": "intent", "scope_version": 1}, {"scope": "fit", "scope_version": 1}], "evidence": {}, "baseline": null}, {"item_id": "nr-2", "node_run_id": "nr-2", "node_id": "audit-demo-fit", "node_type": "agent", "scopes": [{"scope": "fit", "scope_version": 1}], "evidence": {}, "baseline": null}]'
+
+  - wait_state:
+      node: audit_item
+      state: completed
+      timeout_s: 60
+
+  - wait_run_state:
+      state: completed

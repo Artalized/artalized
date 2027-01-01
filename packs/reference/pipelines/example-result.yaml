@@ -1,0 +1,44 @@
+# Reference pack example — the `result: true` node flag in isolation.
+#
+# Demonstrates the declared run-result concept: a node marked `result: true`
+# declares its output as the pipeline's run result — the text that
+# `runs.get` carries in the run object.
+# Without any mark the engine falls back to the traversed sink node runs, so
+# the mark is an opt-in refinement, not a migration. Here the `work` node's
+# intermediate output is deliberately NOT the result even though it is noisy;
+# the marked `summarize` sink is.
+
+pipeline:
+  id: example-result
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the result flag on a node.'
+  keywords:
+    - reference
+    - example
+    - result
+    - output
+
+  nodes:
+    begin:
+      uuid: 288f2fba-b55a-40f0-b220-39b2e4dfa16d
+      type: start
+      run_lane: main
+
+    work:
+      uuid: 7d5cc64a-0b3a-4640-bd8a-832ba09b3233
+      type: script
+      script: echo "[example-result] intermediate working output"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    summarize:
+      uuid: 235c16ad-ad78-44b2-9631-6dc6f7cb4da6
+      type: script
+      label: Summarize run
+      result: true
+      script: echo "[example-result] run result — one concise summary line"
+      input:
+        upstream_output: "${nodes.work.output}"

@@ -1,0 +1,17 @@
+# Production wiring for the `artalized-pipeline-optimizer` pipeline.
+#
+# Maps the contract to the co-located node bundle under
+# `nodes/artalized-pipeline-optimizer/` (`artalized:artalized-pipeline-optimizer`),
+# whose `context.md` carries the agent's brief. Mirrors
+# `artalized-pipeline-generator.default.binding.yaml`'s reasoning: self-containment makes
+# the pipeline work in any workspace, with no framework deployment involved.
+#
+# `streaming` is omitted (defaults to non-streaming) -- the optimizer is a single-turn,
+# non-interactive analysis with one final report, not a multi-turn conversation.
+
+binding:
+  pipeline: artalized-pipeline-optimizer
+  profile: default
+  ai_tool: claude
+  resolve:
+    artalized-pipeline-optimizer: artalized:artalized-pipeline-optimizer

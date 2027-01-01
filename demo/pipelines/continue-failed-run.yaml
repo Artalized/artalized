@@ -1,0 +1,51 @@
+# Demo pipeline -- a failed run is continued, reusing the node that already ran (REQ-PIPELINE-134).
+#
+# `prepare` stands for work already paid for (an agent node in a real pipeline). `publish` fails
+# until the file `.artalized/continue-demo/ready` exists in the workspace. After the run fails,
+# create the file and run `artalized runs continue <run-id>`: the continuation reuses the
+# recorded result of `prepare` (it executes nothing and leaves no usage row) and runs `publish`
+# and `announce`. `artalized runs continue <run-id> --dry-run` prints the reuse plan first.
+#
+# Topology:
+#
+#   [main] --> [prepare] --> [publish] --> [announce]
+#                            (fails until the ready file exists)
+#
+# The pipeline has no agent node and declares no `binding_profile`, so it runs without an LLM.
+# See doc/demo.md, section `continue-failed-run`, for the walkthrough.
+
+pipeline:
+  id: continue-failed-run
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: e98c54e9-0f31-4068-8c17-87fd6f508112
+      type: start
+      run_lane: main
+
+    prepare:
+      uuid: 15a92698-8cc4-44c7-a70d-aa8f24d13672
+      type: script
+      script: echo "[continue-failed-run] prepare -- work already done, reused by a continuation"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    publish:
+      uuid: a7bc04cc-38dd-45b5-bd0c-b1b078332be9
+      type: script
+      script: demo/scripts/continue_demo_publish.py
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.prepare.output}"
+
+    announce:
+      uuid: 494f857f-d9ba-4708-a4c2-ed5414a9656b
+      type: script
+      script: echo "[continue-failed-run] announce -- runs only once publish succeeded"
+      input:
+        upstream_output: "${nodes.publish.output}"

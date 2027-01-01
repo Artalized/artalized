@@ -1,0 +1,18 @@
+# Mock wiring for the demo `node-usage` pipeline (REQ-PIPELINE-076).
+#
+# Maps both agent contracts to their scripted mock workflows under
+# `mock-workflows/` and selects the `artalized-mock-agent` executable, for a
+# deterministic run that needs no real LLM. Note this profile does NOT
+# demonstrate the feature this pipeline exists to showcase: the mock agent
+# never emits a `usage` block, so every node reports no usage under this
+# profile -- run under `default` (the pipeline's own default, see
+# node-usage.yaml's header) to see genuine per-node figures. This binding
+# exists for parity with every other demo agent pipeline and CI/offline use.
+
+binding:
+  pipeline: node-usage
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    narrate: mock:narrate
+    analyse: mock:analyse

@@ -1,0 +1,59 @@
+
+# Reference pack example -- a state probe and an entry plan (REQ-PIPELINE-136).
+#
+# The pipeline-level `state_probe:` block names a read-only script that looks at the
+# artifacts and reports where the work stands. `artalized run example-state-probe
+# --enter` runs the probe, assumes the `draft` node it reports done (the node executes
+# nothing; its output comes from the probe) and starts the run at `publish`. Without a
+# marker file the probe reports `draft` not done and the run starts at the first node.
+#
+# Topology:
+#
+#   [draft] --> [publish]
+#
+# Behaviour (deterministic, no model call):
+#   1. [draft]   -- reports the path of the draft; assumed when the probe finds the marker
+#                   `.artalized/state-probe-example/draft.txt` in the workspace.
+#   2. [publish] -- reads the draft path the plan supplied.
+#
+# Try it: `mkdir -p .artalized/state-probe-example && touch
+# .artalized/state-probe-example/draft.txt`, then `artalized run example-state-probe
+# --enter --dry-run` prints the plan; `artalized run example-state-probe` is refused
+# as `work_exists`, and `--fresh` starts at `draft` anyway.
+#
+# Nodes used:
+#   script (the probe is a script, never an agent)
+
+pipeline:
+  id: example-state-probe
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a state probe that lets a run start from existing work.'
+  keywords:
+    - reference
+    - example
+    - state probe
+    - entry plan
+  binding_profile: mock
+  state_probe:
+    script: reference:scripts/example_state_probe.py
+
+  nodes:
+    draft:
+      uuid: 5d0c9a62-3f4e-4b77-9b0e-2a41c7d3e8a1
+      type: script
+      label: Draft
+      command: "printf 'draft_path=.artalized/state-probe-example/draft.txt\n'"
+      outputs:
+        draft_path:
+          type: string
+
+    publish:
+      uuid: b6e1f0c4-7a29-4d58-8c13-90f5d2a6b7e2
+      type: script
+      label: Publish
+      script: echo "[example-state-probe] publishing $ARTALIZED_INPUT_draft_path"
+      input:
+        draft_path: "${nodes.draft.draft_path}"
+      outputs:
+        output: stdout

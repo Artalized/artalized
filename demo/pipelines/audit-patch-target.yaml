@@ -1,0 +1,71 @@
+# Demo pipeline -- deep-audit findings turned into patches (REQ-PIPELINE-109).
+#
+# A deep audit's finding can be handed to an author that writes a patched copy of the node, which
+# is then replayed against the original. This pipeline gives that flow one finding that is proven
+# and one that is not, on the mock binding: `demo/init.sh` records its history
+# (demo/scripts/seed_audit_history.py), and then:
+#
+#   artalized deep-audit plan audit-patch-target --node ... ; artalized deep-audit approve <id>
+#   artalized audit-patch plan <deep-audit-id> --finding <verdict-id> --finding <verdict-id>
+#   artalized audit-patch approve <plan-id>
+#   artalized audit-patch list --deep-audit <deep-audit-id>
+#
+# The audit-patch-target section of doc/demo.md has the full walkthrough with its output.
+#
+# Topology:
+#
+#   [main] -> [total] -> [summary]
+#             (script)   (agent, prompt_file)
+#
+#   - `total` leaves the last amount out of its sum. Its script file carries the
+#     `audit-demo-correctness` marker by which the mock auditor places a finding. The mock author's
+#     patch adds every amount and drops the marker, so the regression test fails before the patch
+#     and passes after it, and the auditor passes the patched output: proven.
+#   - `summary` has a brief that asks for needless reading and carries the
+#     `audit-demo-efficiency` marker. The mock author shortens it. An efficiency patch needs lower
+#     measured tokens, and the mock binding reports none: unproven.
+#   - The markers sit in the files a patch replaces and never in a node's input, which a replay
+#     would repeat on the patched side. The author's patched files are fixed text in
+#     packs/artalized/mock-workflows/audit-patch-author.yaml: keep the two files, the input
+#     `amounts` and that mock in step.
+#   - Both files live in the project's `.artalized/nodes/` (from demo/nodes/). A replay runs in a
+#     clone of the workspace plus its configuration, and the demo workspace git-ignores `demo/`, so
+#     a script under `demo/scripts/` would be missing there.
+#
+# Handbook choices (doc/pipeline-authoring.md):
+#   - Node type selection: `script` for the sum, `agent` for the sentence.
+#   - Session mode: `context: fresh` (the default) -- no later node needs the session.
+#   - Both nodes declare `side_effects: none`, which is true and lets a replay run them in place.
+#   - `summary` names its brief through `prompt_file:`, not a contract: the mock binding resolves a
+#     contract to a scripted workflow that has no `context.md` a patch could replace.
+
+pipeline:
+  id: audit-patch-target
+  pack: artalized/demo
+  binding_profile: mock
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: e7e690f7-dbb9-432a-912c-f8a2c77ad856
+      type: start
+      run_lane: main
+
+    total:
+      uuid: 62ca7e33-2a79-4359-866c-32a2d9d9e9ad
+      type: script
+      script: .artalized/nodes/audit-patch-total/audit_patch_total.py
+      side_effects: none
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+        amounts: "12,30,8"
+
+    summary:
+      uuid: 4668d046-4b1e-4d6c-8bee-4941b2d5f279
+      type: agent
+      prompt_file: .artalized/nodes/audit-patch-summary/context.md
+      side_effects: none
+      input:
+        text: "The total of the amounts is ${nodes.total.output}."

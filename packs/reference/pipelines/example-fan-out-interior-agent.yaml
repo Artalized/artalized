@@ -1,0 +1,64 @@
+# Reference pack example -- fan-out interior `agent` node in isolation
+# (REQ-PIPELINE-062 AC-002/AC-003).
+#
+# Demonstrates an `agent` node running once per fan-out branch. Lifts the
+# REQ-PIPELINE-031 v1 exclusion of `agent` interior nodes, which was deferred
+# pending a per-branch MCP `write_output` identity contract (REQ-PIPELINE-033
+# arch-001). Two branch instances of this same `review` node write
+# `write_output` to distinct variable-store scopes -- the engine spawns each
+# branch's MCP server under a branch-qualified `ARTALIZED_NODE_ID`, so
+# `server/artalized_server/mcp.py::_resolve_node_run_id`'s `(run_id, node_id)`
+# lookup resolves each branch's own `node_runs` row rather than the most
+# recently written one.
+#
+# Reuses the reference pack's existing `example-analyse` contract and mock
+# workflow (see example-workflow.yaml) rather than introducing a new one --
+# `binding_profile: mock` keeps this example runnable with no real LLM.
+
+pipeline:
+  id: example-fan-out-interior-agent
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: an agent node inside a fan-out.'
+  keywords:
+    - reference
+    - example
+    - fan-out
+    - agent
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 4c8e1a63-7f95-4b20-a1d8-3e6c9f2b5a74
+      type: start
+      run_lane: main
+
+    regions:
+      uuid: 9a2f6d15-4b83-47ce-8f01-6d3a5c9e2b47
+      type: fan-out
+      items:
+        - alpha
+        - beta
+      outputs:
+        results: "${nodes.review.processed_output}[]"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    review:
+      uuid: 7e5b3a92-1c64-4f08-b7d9-2c6f0a8e4b17
+      type: agent
+      contract: example-analyse
+      # AC-002: ${item.value} resolves to THIS branch's item before the
+      # agent is invoked -- the same iteration-scope contract every other
+      # interior node type already honours. `upstream_output` is the DAG
+      # edge that places this node inside the fan-out's region; `item` binds
+      # the branch's actual scope.
+      input:
+        text: "${nodes.regions.output}"
+        item: "${item.value}"
+
+    sync:
+      uuid: 0d6c4b28-9a51-43ef-b0d7-8c5e9a2f6d13
+      type: merge
+      input:
+        upstream_output: "${nodes.review.output}"

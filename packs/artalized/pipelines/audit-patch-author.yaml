@@ -1,0 +1,133 @@
+# Artalized native pack -- the audit-patch author (REQ-PIPELINE-109).
+#
+# Turns findings of a deep audit into patched copies of the judged nodes' files, one branch per
+# finding. Only an approved patch plan starts it: the server writes the work list, starts this
+# pipeline as a run of its own under the remaining spend cap, checks every returned file name again
+# and writes the patched copy itself. Nothing here writes to the installed pack, the work tree or
+# the audited runs.
+#
+# Topology:
+#
+#   [begin] -> [items:script] -> [patches:fan-out] -> [author:agent] -> [verify:script] -> [sync:merge]
+#
+# [items] prints the JSON array of `patch_items_file` (or inline `patch_items`); the dynamic fan-out takes one branch per
+# element. An element is one finding with the node's definition, the files a patch may replace and
+# the executions the finding rests on. [author] returns the replacement files and the result it
+# expects of each execution as data. [verify] refuses a file name outside the allowed ones before it
+# writes anything, renders the regression test and runs it against scratch copies of the installed
+# and of the patched files.
+#
+# Handbook choices (doc/pipeline-authoring.md):
+# - Node type selection: `script` for the hand-off and for the check, which are deterministic;
+#   `agent` only for writing the patch.
+# - Node granularity: one session writes the edits and the expected results, because both follow
+#   from the same reading of the finding. The check is a node of its own: it needs another node type,
+#   and it runs patched code, which an agent node must not do here.
+# - Fan-out boundaries: findings are independent, one that fails must not end the others, and each
+#   authoring cost has to be measured on its own, so one branch per finding under `partial_success`.
+# - Session mode: `context: fresh` (the default) -- a patch must not see another finding's session.
+# - Model tier: `sonnet`, authoring is judgement work.
+# - Built-in tool set: `tools: []`. The item holds everything the author reads, and an agent with no
+#   tool cannot write a file, so the name check in [verify] comes before any write.
+# - Agent session context: the engine's isolated environment applies (no `agent_environment`
+#   declaration needed). No PRD, TRD or coding rule is declared: the pack runs in any workspace, and
+#   the files of the item show the conventions a patch has to keep.
+# - Input delivery: `interpolate_inputs`, the item is read whole.
+# - Output delivery: `final_message`, although a replacement file is larger than the handbook's
+#   threshold for it: the author has no tool to call, and one answer replaces a `write_output` turn
+#   that would read the whole item again.
+# - Script network and credentials: none, so patched code runs in the script sandbox with no network.
+#
+# `user_invocable: false`: the server starts it, never a person from the launcher.
+# The server runs it under the audited run's binding profile; both `default` and
+# `mock` exist, and no pipeline-level `binding_profile` is set.
+
+pipeline:
+  id: audit-patch-author
+  pack: artalized/artalized
+  user_invocable: false
+
+  inputs:
+    patch_items_file:
+      type: text
+      label: "Patch items file (path of a JSON array, one object per finding to patch)"
+      source: external
+      # The server passes a path, not the list itself: a resolved script input over 16 KiB gets no
+      # environment variable (REQ-BUG-032), and the files and evidence of a finding exceed that.
+      default: ""
+
+    patch_items:
+      type: text
+      label: "Patch items (the same JSON array given inline, for small hand-run lists)"
+      source: external
+      default: ""
+
+  nodes:
+    begin:
+      uuid: 8f444153-edf4-4b82-9bff-72a8e0f125fc
+      type: start
+      run_lane: main
+
+    items:
+      uuid: de8d6bb5-db1e-4b1c-9b7d-9d837f8859df
+      type: script
+      label: "Hand the findings to the fan-out"
+      side_effects: none
+      # The run auditor's hand-off does the same job: print the JSON array a file holds.
+      script: "artalized:nodes/run-auditor/scripts/emit_items.py"
+      input:
+        upstream_output: "${nodes.begin.output}"
+        audit_items_file: "${pipeline.patch_items_file}"
+        audit_items: "${pipeline.patch_items}"
+
+    patches:
+      uuid: b52ae820-aa5b-4763-a571-905d5bd3bfef
+      type: fan-out
+      dynamic: true
+      policy: partial_success
+      input:
+        upstream_output: "${nodes.items.output}"
+
+    author:
+      uuid: 45afd1fe-4390-4684-965d-5c5e7c1c8d76
+      type: agent
+      contract: audit-patch-author
+      label: "Write the patch of one finding"
+      model: sonnet
+      tools: []
+      output_delivery: final_message
+      interpolate_inputs: true
+      input:
+        upstream_output: "${nodes.patches.output}"
+        item: "${item.value}"
+
+    verify:
+      uuid: 1726648a-191c-42dd-a485-d75a61ee54e7
+      type: script
+      label: "Check the file names and run the regression test"
+      side_effects: none
+      # The regression test runs a node that declares `interpreter: platform` under the interpreter
+      # that runs this script.
+      interpreter: platform
+      script: "artalized:nodes/audit-patch-author/scripts/verify_patch.py"
+      input:
+        item: "${item.value}"
+        edits: "${nodes.author.edits}"
+        expected_results: "${nodes.author.expected_results}"
+        author_reason: "${nodes.author.reason}"
+      outputs:
+        patch_id: {type: string}
+        usable: {type: boolean}
+        reason: {type: string}
+        edits: {type: object}
+        # Exactly one of the next two is written for a usable patch.
+        regression_test: {type: string, required: false}
+        absent_reason: {type: string, required: false}
+        # {installed, patched}, each {exit_code, passed, output_tail}; written with the test.
+        results: {type: object, required: false}
+
+    sync:
+      uuid: 59a2d23f-dc54-4c4e-a57f-5e515fcbfd56
+      type: merge
+      input:
+        upstream_output: "${nodes.verify.patch_id}"

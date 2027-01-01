@@ -1,0 +1,16 @@
+{
+  "name": "example-final-message-summary",
+  "input": "text",
+  "output": {
+    "summary": {
+      "type": "string"
+    },
+    "keywords": {
+      "type": "list",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "description": "Minimal agent contract for the reference pack -- returns its declared outputs in the final message (output_delivery: final_message) instead of write_output calls."
+}

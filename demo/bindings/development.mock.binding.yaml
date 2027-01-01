@@ -1,0 +1,13 @@
+# Mock wiring for the demo `development` pipeline.
+#
+# Maps every contract to a scripted mock workflow under `mock-workflows/`
+# and selects the `artalized-mock-agent` executable. Used for deterministic
+# demo and CI runs that do not require a real LLM.
+
+binding:
+  pipeline: development
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    analyse: mock:analyse
+    decide: mock:decide

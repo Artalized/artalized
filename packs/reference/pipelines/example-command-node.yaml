@@ -1,0 +1,40 @@
+# Reference pack example — minimal `script` node using `command:` in isolation.
+#
+# Demonstrates the `command:` field (REQ-EXTENSION-027 AC-003): a `script`
+# node names a command directly instead of an inline shell body or a
+# script-file address. The engine decodes the node's resolved inputs into the
+# child environment (one upper-cased shell variable per input key), runs the
+# command, and — because this node declares `outputs:` — parses the command's
+# stdout as `NAME=VALUE` lines into the declared typed output.
+#
+# Contrast `example-script.yaml`, where `script:` names the process directly
+# (an inline body or a file reference). `command:` and `script:` are mutually
+# exclusive on the same node — declaring both, or neither, is refused at
+# pipeline startup (Fail Fast at Startup).
+
+pipeline:
+  id: example-command-node
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a script node that runs a command.'
+  keywords:
+    - reference
+    - example
+    - command
+    - script
+
+  nodes:
+    begin:
+      uuid: 9c7a5a3d-1e6b-4b8c-9c2a-2b9b6b6a4a11
+      type: start
+      run_lane: main
+
+    run:
+      uuid: 2d5e9c14-6f3b-4a2d-8b7a-7e4c1f9d3a22
+      type: script
+      command: echo "greeting=hello $UPSTREAM_OUTPUT"
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        greeting:
+          type: string

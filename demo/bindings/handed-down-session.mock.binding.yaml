@@ -1,0 +1,15 @@
+# Mock wiring for the demo `handed-down-session` pipeline.
+#
+# Maps `plan`'s `analyse` contract to its scripted mock workflow and selects
+# the `artalized-mock-agent` executable. Used for deterministic demo and CI
+# runs that do not require a real LLM -- and, for this pipeline, the only
+# binding that can run it at all: the mock agent CLI has no `--resume` flag,
+# so it never demonstrates an actual resumed transcript handed to the callee
+# (see the pipeline's own header comment).
+
+binding:
+  pipeline: handed-down-session
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    analyse: mock:analyse

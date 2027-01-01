@@ -1,0 +1,19 @@
+# Demo project overlay for the reference pack's `example-project-overlay`
+# pipeline (REQ-PIPELINE-120). demo/setup.sh copies it to
+# .artalized/overlays/reference/example-project-overlay.yaml in the demo
+# workspace, where the engine merges it onto the pack pipeline in memory at
+# load time. The pack's own file is never rewritten.
+#
+# `mcp_servers` replaces the pipeline default for every AI-invoking node, and
+# `tools` is the default for every node that declares no tools of its own.
+# The `override` node's entry replaces that default for `override` only.
+# Lists are replaced, never appended.
+mcp_servers:
+  - reference-tools
+tools:
+  - Read
+  - Grep
+nodes:
+  override:
+    tools:
+      - Read

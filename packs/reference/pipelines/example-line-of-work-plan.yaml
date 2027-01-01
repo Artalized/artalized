@@ -1,0 +1,46 @@
+# Reference pack example -- a stage pipeline of a declared line of work.
+#
+# The reference pack's `manifest.json` declares a `line_of_work` keyed on the
+# `item` input (REQ-PLATFORM-059): runs of `example-line-of-work-plan` and
+# `example-line-of-work-build` that share an `item` value group into one line,
+# stage "plan". `depends_on` names the items this line depends on, which the
+# server reads as dependency edges. No LLM is involved; the script node only
+# echoes the resolved inputs.
+
+pipeline:
+  id: example-line-of-work-plan
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the plan stage of a declared line of work.'
+  keywords:
+    - reference
+    - example
+    - line of work
+    - plan
+
+  inputs:
+    item:
+      type: text
+      label: "Item (line-of-work key)"
+      source: external
+      default: "demo-item"
+    depends_on:
+      type: text
+      label: "Depends on (space or comma separated items)"
+      source: external
+      default: ""
+
+  nodes:
+    begin:
+      uuid: 9b38e7d2-8c27-4e8c-a306-610c2f524dbd
+      type: start
+      run_lane: main
+
+    show:
+      uuid: 41768a71-684c-4846-857f-05ab66e54a2f
+      type: script
+      script: 'echo "[example-line-of-work-plan] inputs: $(cat)"'
+      input:
+        upstream_output: "${nodes.begin.output}"
+        item: "${pipeline.item}"
+        depends_on: "${pipeline.depends_on}"

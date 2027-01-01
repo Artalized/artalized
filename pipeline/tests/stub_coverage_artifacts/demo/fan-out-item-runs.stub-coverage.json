@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "check=false": {
+      "expected_terminals": [
+        "report"
+      ],
+      "forced_node": "check",
+      "forced_value": "false"
+    },
+    "check=true": {
+      "expected_terminals": [
+        "report"
+      ],
+      "forced_node": "check",
+      "forced_value": "true"
+    }
+  },
+  "pipeline": "fan-out-item-runs"
+}

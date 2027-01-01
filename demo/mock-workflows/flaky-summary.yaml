@@ -1,0 +1,21 @@
+name: flaky-summary
+description: >
+  Demonstrates REQ-PIPELINE-033 AC-008's output-schema retry, and its
+  REQ-PIPELINE-082 ledger consequence (invocation_kind: output_schema_retry).
+  The default branch (the node's first invocation) writes no declared output
+  at all, so the engine's schema validation fails on the missing required
+  `summary` key and re-invokes the same session with the validation error
+  appended to the prompt. The other branch recognises that injected
+  "failed schema validation" text and writes the required key, so the node's
+  second invocation completes successfully.
+stdout:
+  - "Drafting the summary."
+branches:
+  - contains: "failed schema validation"
+    steps:
+      - tool: write_output
+        args:
+          name: "summary"
+          value: "Corrected summary after schema validation feedback."
+  - default: true
+    steps: []

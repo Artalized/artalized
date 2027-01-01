@@ -1,0 +1,12 @@
+# Mock wiring for the example `example-cache-lapse` pipeline.
+#
+# Every agent node shares the `example-analyse` contract. Cache-lapse
+# detection is arithmetic on timestamps, so it fires on this binding when the
+# clock-offset seam is set (see the pipeline's header comment).
+
+binding:
+  pipeline: example-cache-lapse
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

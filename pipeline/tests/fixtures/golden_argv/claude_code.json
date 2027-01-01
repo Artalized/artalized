@@ -1,0 +1,271 @@
+[
+  {
+    "case": "builder/fresh",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized"
+    ]
+  },
+  {
+    "case": "builder/shared_predecessor",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "--resume",
+      "sess-1"
+    ]
+  },
+  {
+    "case": "builder/fork_predecessor",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "--resume",
+      "sess-1",
+      "--fork-session"
+    ]
+  },
+  {
+    "case": "builder/streaming",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--include-partial-messages"
+    ]
+  },
+  {
+    "case": "builder/json_result",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "--output-format",
+      "json"
+    ]
+  },
+  {
+    "case": "builder/model_id",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "--model",
+      "claude-sonnet-4-5"
+    ]
+  },
+  {
+    "case": "builder/skill",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "-p",
+      "/review"
+    ]
+  },
+  {
+    "case": "builder/node_bundle_context",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "-p",
+      "BUNDLE CONTEXT"
+    ]
+  },
+  {
+    "case": "builder/inline_prompt",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "-p",
+      "do the thing"
+    ]
+  },
+  {
+    "case": "builder/skill_and_inline_prompt",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "-p",
+      "/review\n\ndo the thing"
+    ]
+  },
+  {
+    "case": "builder/new_session_context_parts",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "-p",
+      "PIPELINE CTX\n\nIO MANIFEST\n\nEXTRA"
+    ]
+  },
+  {
+    "case": "builder/resumed_session_context_parts",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "--resume",
+      "sess-1",
+      "-p",
+      "IO MANIFEST\n\nEXTRA"
+    ]
+  },
+  {
+    "case": "builder/interactive",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "-p",
+      "This node is interactive. When you need information or a decision from the human operator, ask them with the engine's human-input tool, giving your question (optionally with type/choices); the call pauses the pipeline until the human replies and returns their answer. You may ask multiple times during this run. Continue your work after each answer."
+    ]
+  },
+  {
+    "case": "builder/isolate",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "--setting-sources",
+      "",
+      "--strict-mcp-config"
+    ]
+  },
+  {
+    "case": "builder/tools",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized,Bash,Read",
+      "--tools",
+      "Bash,Read"
+    ]
+  },
+  {
+    "case": "builder/everything",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized,Read",
+      "--setting-sources",
+      "",
+      "--strict-mcp-config",
+      "--tools",
+      "Read",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--include-partial-messages",
+      "--model",
+      "claude-sonnet-4-5",
+      "--resume",
+      "sess-9",
+      "--fork-session",
+      "-p",
+      "BUNDLE\n\nIO\n\ninline\n\nEXTRA\n\nThis node is interactive. When you need information or a decision from the human operator, ask them with the engine's human-input tool, giving your question (optionally with type/choices); the call pauses the pipeline until the human replies and returns their answer. You may ask multiple times during this run. Continue your work after each answer."
+    ]
+  },
+  {
+    "case": "logic_node",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized,Read",
+      "--setting-sources",
+      "",
+      "--strict-mcp-config",
+      "--tools",
+      "Read",
+      "--output-format",
+      "json",
+      "-p",
+      "is it good\n\nReply with EXACTLY ONE of the following options and nothing else: \"yes\", \"no\""
+    ]
+  },
+  {
+    "case": "agent_node_prompt_file",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized",
+      "--setting-sources",
+      "",
+      "--strict-mcp-config",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--include-partial-messages",
+      "-p",
+      "summarise the input\n\nlook at this"
+    ]
+  },
+  {
+    "case": "agent_node",
+    "argv": [
+      "claude",
+      "--mcp-config",
+      "<MCP_CONFIG>",
+      "--allowedTools",
+      "mcp__artalized,Bash",
+      "--setting-sources",
+      "",
+      "--strict-mcp-config",
+      "--tools",
+      "Bash",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--include-partial-messages",
+      "-p",
+      "do the work"
+    ]
+  }
+]

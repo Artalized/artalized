@@ -1,0 +1,10 @@
+# Real wiring for the example `example-pipeline-model` pipeline: the declared
+# `model` values are applied as real Claude Code TTL env vars on real
+# `claude` sessions.
+
+binding:
+  pipeline: example-pipeline-model
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-analyse: acme:example-analyse

@@ -1,0 +1,152 @@
+# Artalized native pack -- Skill-to-pipeline: generate a pipeline from a Claude Code skill and vet
+# it against the skill's measured baseline (REQ-PLATFORM-053).
+#
+# Topology:
+#
+#   [begin] -> [validate] -> [generate:agent, interactive] -> [stage]
+#           -> [improve:pipeline artalized:pipeline-improver] -> [report]
+#
+# [validate] refuses to start, naming the input, when the skill path holds no SKILL.md, the exercises
+# file is missing, one of its exercises names a node in a check or a `branch` (which the node-less
+# baseline could never pass), an improver input (`iteration_cap`, `runs_per_variant`, `token_budget`)
+# is one the improver would refuse, or `token_budget` is blank and no earlier vetting lets the
+# improver derive one -- before the generator dialogue is paid for.
+# [generate] is the pipeline generator's own contract, seeded with the skill path; it stays interactive,
+# and under an exercise run its prompts are answered by the exercise's `answers`. [stage] places the
+# supplied exercises file beside the generated pipeline, synthesizes the baseline (start -> one agent
+# node that runs the skill, same model tier, the usual tools pre-allowed, the skill's content hash in the YAML)
+# and stages the skill beside it. [improve] runs the pipeline improver with the generated pipeline as
+# `target_pipeline` and the baseline as `baseline_pipeline`; the baseline's cost is the improver's
+# baseline record (the engine's per-node token accounting), never a transcript figure. [report] renders
+# the comparison once from the findings file and never re-runs the improver: its figures are those of
+# the pipeline file on disk, and a side the improver did not measure is reported as not measured.
+
+pipeline:
+  id: skill-to-pipeline
+  pack: artalized/artalized
+  user_invocable: true
+  description: Generate a pipeline from a skill and vet it against the skill's measured baseline.
+  keywords:
+    - skill to pipeline
+    - vet pipeline
+    - pipeline versus skill
+
+  inputs:
+    skill_path:
+      type: text
+      label: "Skill directory (holds SKILL.md)"
+      source: external
+      default: ""
+
+    exercises_path:
+      type: text
+      label: "Exercises file (pipeline-agnostic checks only)"
+      source: external
+      default: ""
+
+    iteration_cap:
+      type: text
+      label: "Number of optimization runs"
+      source: external
+      default: "3"
+
+    token_budget:
+      type: text
+      label: "Token budget (required on a first run)"
+      source: external
+      default: ""
+
+    runs_per_variant:
+      type: text
+      label: "Runs per variant"
+      source: external
+      default: "3"
+
+  nodes:
+    begin:
+      uuid: 3f0d6a52-8f6b-4a53-9f55-6f1d6f3a0a01
+      type: start
+      run_lane: main
+
+    validate:
+      uuid: 3f0d6a52-8f6b-4a53-9f55-6f1d6f3a0a02
+      type: script
+      label: "Validate the skill and the exercises"
+      script: "artalized:nodes/skill-to-pipeline/scripts/skill_to_pipeline.py"
+      input:
+        step: "validate"
+        upstream_output: "${nodes.begin.output}"
+        skill_path: "${pipeline.skill_path}"
+        exercises_path: "${pipeline.exercises_path}"
+        token_budget: "${pipeline.token_budget}"
+        iteration_cap: "${pipeline.iteration_cap}"
+        runs_per_variant: "${pipeline.runs_per_variant}"
+      outputs:
+        seed_text: {type: string}
+        destination: {type: string}
+
+    generate:
+      uuid: 3f0d6a52-8f6b-4a53-9f55-6f1d6f3a0a03
+      type: agent
+      interactive: true
+      contract: artalized-pipeline-generator
+      label: "Design the pipeline from the skill"
+      # The session reads the pack's schema and handbook by their absolute paths and writes the
+      # approved pipeline with its scripts. A declared set is pre-allowed (doc/nodes/agent.md);
+      # without it the AI tool refuses the writes, and nobody can grant them to this session.
+      tools: [Read, Write, Edit, Bash]
+      # The generator's brief names only `text`; embedding the inputs hands it DESTINATION too.
+      interpolate_inputs: true
+      input:
+        text: "${nodes.validate.seed_text}"
+        DESTINATION: "${nodes.validate.destination}"
+
+    stage:
+      uuid: 3f0d6a52-8f6b-4a53-9f55-6f1d6f3a0a04
+      type: script
+      label: "Place the exercises and synthesize the baseline"
+      script: "artalized:nodes/skill-to-pipeline/scripts/skill_to_pipeline.py"
+      input:
+        step: "stage"
+        upstream_output: "${nodes.generate.output}"
+        skill_path: "${pipeline.skill_path}"
+        exercises_path: "${pipeline.exercises_path}"
+        destination: "${nodes.validate.destination}"
+      outputs:
+        target_id: {type: string}
+        baseline_id: {type: string}
+        generated_path: {type: string}
+        baseline_path: {type: string}
+        target_hash: {type: string}
+        baseline_tier: {type: string}
+        baseline_tiers: {type: string}
+
+    improve:
+      uuid: 3f0d6a52-8f6b-4a53-9f55-6f1d6f3a0a05
+      type: pipeline
+      pipeline: artalized:pipeline-improver
+      label: "Measure and improve against the baseline"
+      input:
+        upstream_output: "${nodes.stage.target_id}"
+      inputs:
+        target_pipeline: "${nodes.stage.target_id}"
+        baseline_pipeline: "${nodes.stage.baseline_id}"
+        iteration_cap: "${pipeline.iteration_cap}"
+        token_budget: "${pipeline.token_budget}"
+        runs_per_variant: "${pipeline.runs_per_variant}"
+
+    report:
+      uuid: 3f0d6a52-8f6b-4a53-9f55-6f1d6f3a0a06
+      type: script
+      label: "Render the comparison with the skill baseline"
+      script: "artalized:nodes/skill-to-pipeline/scripts/skill_to_pipeline.py"
+      input:
+        step: "report"
+        applied: "${nodes.improve.applied}"
+        generated_path: "${nodes.stage.generated_path}"
+        baseline_path: "${nodes.stage.baseline_path}"
+        target_hash: "${nodes.stage.target_hash}"
+        baseline_tier: "${nodes.stage.baseline_tier}"
+        baseline_tiers: "${nodes.stage.baseline_tiers}"
+      outputs:
+        report: {type: string}

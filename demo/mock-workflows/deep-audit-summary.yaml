@@ -1,0 +1,15 @@
+name: deep-audit-summary
+description: >
+  Scripted scenario for the `draft` node of the deep-audit-target demo pipeline
+  (REQ-PIPELINE-152). It calls no tool: the structured block it prints as its
+  final message is the sole source of the node's declared output, which the
+  engine extracts and validates exactly as it validates write_output.
+stdout_delay_ms: 50
+stdout:
+  - "Summarising the release notes..."
+  - "```json"
+  - '{"summary": "The release notes cover the deep-audit-target demo."}'
+  - "```"
+branches:
+  - default: true
+    steps: []

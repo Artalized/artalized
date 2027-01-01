@@ -1,0 +1,62 @@
+# Reference pack example — minimal interactive script node for human-in-the-loop.
+#
+# Demonstrates the dialog-channel protocol (REQ-PIPELINE-027). The script
+# writes a request.json prompt and waits for the human to respond via
+# response.json. The engine monitors ARTALIZED_DIALOG_DIR and surfaces the
+# pause as a hitl_items row in the state store.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-hitl
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: pauses at a confirmation gate and echoes an optional note into its output.'
+  keywords:
+    - reference
+    - example
+    - gate
+    - confirm
+    - human in the loop
+
+  # An optional input the run echoes into its output, so a caller (or an assistant
+  # driving the run through the generated skill, REQ-CLI-032) can see it was received.
+  inputs:
+    note:
+      type: text
+      label: "Note to echo into the run output"
+      source: external
+      default: ""
+
+  nodes:
+    begin:
+      uuid: 2b526311-5dda-4c3a-a82b-293932b26442
+      type: start
+      run_lane: main
+
+    review:
+      uuid: db527da6-8685-4ccd-a05b-813b6277d6b5
+      type: script
+      interactive: true
+      label: "Confirm to continue"
+      script: |
+        printf '{"prompt": "Confirm to continue?", "type": "choice", "choices": ["yes", "no"]}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])"
+      outputs:
+        output: stdout
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    report:
+      uuid: d4d65d15-9f3c-4dd3-9c10-4e797f39fc17
+      type: script
+      label: "Report the outcome"
+      result: true
+      # The resolved inputs arrive on stdin as a JSON map; echo the confirmation
+      # answer and the caller's note as the run's output.
+      script: |
+        python3 -c "import json,sys; d=json.load(sys.stdin); print('answer=%s note=%s' % (d['answer'].strip(), d['note']))"
+      input:
+        answer: "${nodes.review.output}"
+        note: "${pipeline.note}"

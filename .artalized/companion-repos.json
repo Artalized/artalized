@@ -1,0 +1,7 @@
+{
+  "companion_repos": {
+    "artalized-ui": {
+      "path": "../artalized-ui"
+    }
+  }
+}

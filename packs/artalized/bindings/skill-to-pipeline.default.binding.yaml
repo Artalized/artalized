@@ -1,0 +1,10 @@
+# Production wiring for the `skill-to-pipeline` pipeline: its one agent node runs the pipeline
+# generator's own contract, resolved to the generator's node bundle in this pack.
+
+binding:
+  pipeline: skill-to-pipeline
+  profile: default
+  ai_tool: claude
+  streaming: true
+  resolve:
+    artalized-pipeline-generator: artalized:artalized-pipeline-generator

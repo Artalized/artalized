@@ -1,0 +1,13 @@
+# Mock wiring for the example `example-single-shot` pipeline.
+#
+# Both single-shot nodes resolve to scripted workflows under `mock-workflows/`
+# and run on the `artalized-mock-agent` executable: no Messages API request,
+# no credential, deterministic for demo and CI runs.
+
+binding:
+  pipeline: example-single-shot
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-single-shot-summary: mock:example-single-shot-summary
+    example-single-shot-judge: mock:example-single-shot-judge

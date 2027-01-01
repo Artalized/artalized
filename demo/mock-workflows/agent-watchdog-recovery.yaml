@@ -1,0 +1,24 @@
+name: agent-watchdog-recovery
+description: >
+  Agent Watchdog (REQ-PIPELINE-060) recovery scenario for the `agent-watchdog`
+  demo pipeline. Simulates the recovery skill diagnosing the failed `deploy`
+  node's captured failure_reason/output_detail (injected as the recovery
+  node's additional_context), then signaling high confidence in a repaired
+  replacement output. The engine only trusts a repaired/synthesized output
+  once `signal_confidence` clears the recovery confidence gate -- this
+  scenario always clears it, so the `deploy` node completes with the
+  "recovered-with-synthetic-output" marker and the run proceeds to
+  `announce`.
+stdout_delay_ms: 80
+stdout:
+  - "[agent-watchdog] diagnosing deploy failure: connection refused on port 8443"
+  - "[agent-watchdog] repairing: substituting a verified deployment record"
+branches:
+  - default: true
+    steps:
+      - tool: signal_confidence
+        args:
+          score: 0.92
+          reasoning: "Deploy target unreachability is a known-transient demo fixture; the substituted record is a verified prior successful deploy."
+    stdout:
+      - "deploy recovered by the agent watchdog: substituted last known-good release record"

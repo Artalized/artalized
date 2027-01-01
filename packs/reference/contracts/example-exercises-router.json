@@ -1,0 +1,15 @@
+{
+  "name": "example-exercises-router",
+  "input": {
+    "processed_output": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "branch_key": {
+      "type": "string"
+    }
+  },
+  "description": "Agent-router contract for the example-exercises reference pipeline -- routes the request to 'escalate' or 'standard'.",
+  "tools": []
+}

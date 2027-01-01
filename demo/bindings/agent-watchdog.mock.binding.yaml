@@ -1,0 +1,15 @@
+# Mock binding for the demo `agent-watchdog` pipeline.
+#
+# The pipeline has no agent/agent_router nodes of its own (its only nodes are start
+# and script), so `resolve:` stays empty. The `ai_tool` field is what matters
+# here: it selects the artalized-mock-agent executable, which is what the
+# engine invokes for the Agent Watchdog's synthetic recovery node built at
+# runtime from the pipeline-level `watchdog:` block's bound `skill:` --
+# `mock:agent-watchdog-recovery` -- so the recovery cycle runs deterministically
+# without a real LLM.
+
+binding:
+  pipeline: agent-watchdog
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

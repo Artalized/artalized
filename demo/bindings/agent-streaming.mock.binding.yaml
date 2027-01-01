@@ -1,0 +1,16 @@
+# Mock wiring for the demo `agent-streaming` pipeline.
+#
+# Maps the `narrate` contract to its scripted mock workflow under
+# `mock-workflows/` and selects the `artalized-mock-agent` executable.
+# `streaming: true` selects the engine's incremental-chunk path: the mock
+# agent's multi-line output is split into ordered chunks emitted live and
+# persisted for replay, so the demo shows accumulating agent output in the run
+# monitor without a real LLM.
+
+binding:
+  pipeline: agent-streaming
+  profile: mock
+  ai_tool: artalized-mock-agent
+  streaming: true
+  resolve:
+    narrate: mock:narrate

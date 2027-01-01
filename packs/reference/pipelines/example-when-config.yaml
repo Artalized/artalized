@@ -1,0 +1,82 @@
+# Reference pack example — declarative `when` gate resolved against the
+# pipeline's own config scope (REQ-PIPELINE-055) rather than
+# `.artalized/config.json` (REQ-EXTENSION-034).
+#
+# Contrast with `example-when.yaml`: that pipeline's `when: config.<key>` gate
+# reads the workspace's `.artalized/config.json`. This pipeline declares the
+# same `config.<key>` grammar, but the key is a setting this pipeline ships
+# itself in the sibling `example-when-config.config.json` file — a
+# pack-shipped, per-workspace-overridable default, not a project-wide
+# workspace setting. Both sources share one `config.<key>` syntax; the
+# pipeline's own declared setting shadows `.artalized/config.json` when a key
+# exists in both (see `pipeline/artalized_pipeline/when_expr.py`'s module
+# docstring), so a reader who sees only one of these two pipelines cannot tell
+# which source a bare `config.<key>` actually reads — the pair make that
+# precedence discoverable without reading the engine.
+#
+# Topology:
+#
+#   [start:begin] ──► [always] ──► [preview] ──► [after_preview]
+#
+# Behaviour (with this pipeline's own shipped default,
+# `enable_preview_stage: false`):
+#   1. [begin]          — manual trigger entry point
+#   2. [always]         — no gate, always runs
+#   3. [preview]        — gated on `config.enable_preview_stage == true`; the
+#                         file default is false, so this node is skipped
+#   4. [after_preview]  — downstream of [preview]; pruned along with it
+#
+# Flip `enable_preview_stage` to `true` in
+# `example-when-config.config.json` (a pack-level default change) — or
+# override it per workspace/trigger via the pipeline's own config scope,
+# without touching `.artalized/config.json` — and both [preview] and
+# [after_preview] run.
+#
+# Nodes used:
+#   start   — manual trigger entry point
+#   script  — deterministic processing; [preview] carries the `when` gate.
+#             No `binding_profile:` is needed — every node here is a script,
+#             the same as `example-when.yaml`.
+
+pipeline:
+  id: example-when-config
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a when gate resolved against pipeline config.'
+  keywords:
+    - reference
+    - example
+    - when
+    - config
+
+  nodes:
+    begin:
+      uuid: 8f2c1e6a-2b3d-4c1a-9e5f-6a7b8c9d0e1f
+      type: start
+      run_lane: main
+
+    always:
+      uuid: 1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d
+      type: script
+      script: echo "[example-when-config] this node always runs"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    preview:
+      uuid: 2b3c4d5e-6f7a-4b2c-9d3e-4f5a6b7c8d9e
+      type: script
+      when: config.enable_preview_stage == true
+      script: echo "[example-when-config] preview stage — runs only when enabled"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.always.output}"
+
+    after_preview:
+      uuid: 3c4d5e6f-7a8b-4c3d-8e4f-5a6b7c8d9e0f
+      type: script
+      script: echo "[example-when-config] downstream of the preview stage — pruned with it"
+      input:
+        upstream_output: "${nodes.preview.output}"

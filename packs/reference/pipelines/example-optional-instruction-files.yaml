@@ -1,0 +1,56 @@
+# Reference pack example — optional instruction files for an isolated agent
+# environment (REQ-PIPELINE-150).
+#
+#   begin --> step
+#
+# `optional_instruction_files` gives a pack a fixed place where a project can
+# add context to an agent node, without editing the pack and without having to
+# create the file. Unlike `instruction_files`, an entry that matches no file
+# loads nothing and never refuses startup. A match whose real path leaves the
+# workspace is skipped and reported.
+#
+# The two entries below show both cases side by side in the demo workspace:
+#
+# - `docs/optional-context/project-notes.md` is present (`demo/setup.sh` writes
+#   it). Its YAML frontmatter is removed before it enters the prompt.
+# - `docs/optional-context/release-notes.md` is absent.
+#
+# Matched files render after every `context_sources` and `instruction_files`
+# file and are read again on every invocation. A node's own list replaces the
+# pipeline's, and `[]` loads none.
+#
+# Scope under `binding_profile: mock`: the mock agent runs no real session and
+# loads nothing, so this run proves the declaration parses, passes startup with
+# an absent file and is recorded with its level, not loaded text. Switch to the
+# `default` binding (ai_tool `claude`) to load the present file into a real
+# session; the pipeline starts in any workspace.
+
+pipeline:
+  id: example-optional-instruction-files
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: optional instruction files.'
+  keywords:
+    - reference
+    - example
+    - context
+    - optional
+  binding_profile: mock
+  agent_environment: isolated
+  optional_instruction_files:
+    - docs/optional-context/project-notes.md
+    - docs/optional-context/release-notes.md
+
+  nodes:
+    begin:
+      uuid: 2e7c9b14-6a05-4d83-b1f2-9c4e8a3d5f60
+      type: start
+      run_lane: main
+
+    step:
+      uuid: 7d1a4f86-3c29-4eb5-a07d-5b9e2c8f1a43
+      type: agent
+      contract: example-analyse
+      result: true
+      input:
+        text: "${nodes.begin.output}"

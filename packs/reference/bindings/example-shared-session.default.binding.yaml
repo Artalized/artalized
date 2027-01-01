@@ -1,0 +1,15 @@
+# Production wiring for the example `example-shared-session` pipeline.
+#
+# Maps both agent nodes' contracts to a real workflow implementation under
+# `acme:<name>`. The real workflow files are not shipped by the
+# reference pack; this binding exists so a target deployment with the
+# `acme` pack installed can drive the pipeline through `claude`
+# end-to-end. The demo drives it via the `mock` profile.
+
+binding:
+  pipeline: example-shared-session
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-shared-describe: acme:example-shared-describe
+    example-shared-refine: acme:example-shared-refine

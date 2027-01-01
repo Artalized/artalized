@@ -1,0 +1,7 @@
+{
+  "id": "pipeline.generator",
+  "name": "Pipeline Generator",
+  "description": "Interactively design and generate a pipeline through a three-step gated conversation (discover, propose, generate).",
+  "execution_mode": "interactive",
+  "workflow_reference": "pipeline.generator.workflow.md"
+}

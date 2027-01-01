@@ -1,0 +1,26 @@
+name: improver-simulated-user
+description: >
+  Deterministic scenario for the pipeline improver's simulated-user mock
+  profile. Reads the three declared inputs and always answers "yes" --
+  sufficient for the mock e2e scenario, where the target under measurement
+  either asks no interactive question or asks a single yes/no one covered
+  by the exercise's own `answers` list before this node is ever reached.
+stdout_delay_ms: 50
+stdout:
+  - "Answering as the simulated user..."
+branches:
+  - default: true
+    steps:
+      - tool: read_input
+        args:
+          name: "intent"
+      - tool: read_input
+        args:
+          name: "prompt"
+      - tool: read_input
+        args:
+          name: "conversation"
+      - tool: write_output
+        args:
+          name: "response"
+          value: "yes"

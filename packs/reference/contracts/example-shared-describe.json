@@ -1,0 +1,13 @@
+{
+  "name": "example-shared-describe",
+  "input": "text",
+  "output": {
+    "description": {
+      "type": "string"
+    }
+  },
+  "description": "Minimal agent contract for the reference pack — the first node of a shared-session chain (see example-shared-session). Describes the input via write_output; the next node resumes this same session.",
+  "tools": [
+    "write_output"
+  ]
+}

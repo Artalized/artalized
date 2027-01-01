@@ -1,0 +1,116 @@
+# Demo pipeline — deterministic edge condition via the `input:` map entry's
+# object form `{from, when}` (REQ-EXTENSION-026).
+#
+# End-to-end scenario for the deterministic edge condition: a consumer's
+# edge is gated on an upstream node's own typed output, evaluated at
+# edge-traversal time (once the producer has completed and its outputs are
+# stored) rather than once at pipeline startup. Contrast `when-skip.yaml`,
+# where a node-level `when:` gate is evaluated once against
+# `.artalized/config.json` before the run starts and applies to every edge
+# into the gated node. An unconditional sibling branch off `main` (`audit`)
+# proves only the gated edges are affected, not the whole pipeline.
+#
+# `assess` also declares a `retry:` block reading the SAME output key
+# (`verdict`) its two edge conditions read, with `max_attempts: 0` -- legal
+# per AC-006 ("0 means the region runs once with no retry") -- so it never
+# actually retries. This mirrors `packs/reference/pipelines/example-
+# conditional-edge.yaml`'s own header note: static path enumeration models a
+# conditional producer's outcome as one shared true/false flag, which cannot
+# express two complementary conditions over one producer on its own; only a
+# co-located `retry:` over the identical key lets the stub-run harness
+# independently steer each condition's own outcome -- the same combination
+# a delivery pack's `lifecycle.yaml` `call_review` node uses for real.
+#
+# Topology:
+#
+#   [main] ──┬──► [assess] ──┬──► [approved (edge condition)] ──► [publish]
+#             │                └──► [escalate (edge condition)] ──► [notify_escalation]
+#             └──► [audit] (always runs exactly once)
+#
+# Behaviour:
+#   1. [main]                — manual trigger entry point
+#   2. [audit]                — unconditional branch off [main]; always runs
+#   3. [assess]                — declares typed output `verdict` (scripted
+#                               "approve"); carries `retry: {max_attempts: 0,
+#                               from: main, when: nodes.assess.verdict ==
+#                               'escalate'}`
+#   4. [approved]               — its only `input:` entry carries `{from:
+#                               "${nodes.assess.verdict}", when:
+#                               "nodes.assess.verdict == 'approve'"}`; true
+#                               against this run's output, so it runs
+#   5. [publish]                — downstream of [approved]; an ordinary,
+#                               unconditional edge -- runs because its
+#                               producer ran
+#   6. [escalate]                — the same edge, gated on
+#                               `nodes.assess.verdict == 'escalate'`; false
+#                               against this run's output, so [escalate]
+#                               and its descendant [notify_escalation] are
+#                               suppressed via branch-suppression (a
+#                               `skipped` node_run row, not a hard error)
+
+pipeline:
+  id: conditional-edge
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 4a7c1e9d-3b6f-4c8a-9e2d-6b1f4a9c7e35
+      type: start
+      run_lane: main
+
+    audit:
+      uuid: 9e3b6d1f-4a8c-4d6e-9b1f-3a6d9e1b4c72
+      type: script
+      script: echo "[conditional-edge] audit — unconditional sibling branch, always runs once"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    assess:
+      uuid: 2d6f9a3c-8e1b-4a7d-9c3f-1e6b9a3d7c48
+      type: script
+      script: echo approve
+      input:
+        upstream_output: "${nodes.main.output}"
+      outputs:
+        verdict: "stdout"
+      retry:
+        max_attempts: 0
+        from: main
+        when: nodes.assess.verdict == 'escalate'
+
+    approved:
+      uuid: 7a1c4e9b-2d6f-4a8c-9e1b-4d7a1c9e6b53
+      type: script
+      script: echo "[conditional-edge] approved — edge condition was true"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output:
+          from: "${nodes.assess.verdict}"
+          when: "nodes.assess.verdict == 'approve'"
+
+    publish:
+      uuid: 5f8b2d9c-1e4a-4d7b-9c2f-8a1d5f9c2b64
+      type: script
+      script: echo "[conditional-edge] publish — downstream of approved"
+      input:
+        upstream_output: "${nodes.approved.output}"
+
+    escalate:
+      uuid: 1c9e4a7d-6b3f-4c9e-8a1d-7b4c9e1a6d38
+      type: script
+      script: echo "[conditional-edge] escalate — never runs against this run's output"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output:
+          from: "${nodes.assess.verdict}"
+          when: "nodes.assess.verdict == 'escalate'"
+
+    notify_escalation:
+      uuid: 8d1a4c7e-9b2f-4a6d-8c1e-4b7d1a9c4e75
+      type: script
+      script: echo "[conditional-edge] notify_escalation — suppressed with escalate"
+      input:
+        upstream_output: "${nodes.escalate.output}"

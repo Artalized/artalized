@@ -1,0 +1,35 @@
+# Demo wrapper for skill-to-pipeline (REQ-PLATFORM-053).
+#
+# Calls the `artalized:skill-to-pipeline` pipeline with fixed inputs naming the demo skill and its
+# pipeline-agnostic exercises file, which demo/scripts/skill_to_pipeline_demo.py stages into the
+# workspace first. Runs on the mock binding, so it needs no live LLM: the generator is scripted, the
+# improver measures the generated pipeline and the one-agent skill baseline, and the improver's
+# closing review gate is the single interaction point. Trigger it through the demo script, which
+# answers that gate and prints the comparison report.
+
+pipeline:
+  id: skill-to-pipeline-example
+  pack: artalized/demo
+  user_invocable: true
+  binding_profile: mock
+  description: Demo - vet a pipeline generated from a skill against the skill's measured baseline.
+
+  nodes:
+    begin:
+      uuid: 7c1f2b3a-0001-4b6e-9d11-2f6a8c0e5d01
+      type: start
+      run_lane: main
+
+    vet:
+      uuid: 7c1f2b3a-0002-4b6e-9d11-2f6a8c0e5d01
+      type: pipeline
+      label: "Generate and vet a pipeline from the demo skill"
+      pipeline: artalized:skill-to-pipeline
+      input:
+        upstream_output: "${nodes.begin.output}"
+      inputs:
+        skill_path: "demo-skill"
+        exercises_path: "demo-skill.exercises.json"
+        iteration_cap: "1"
+        runs_per_variant: "1"
+        token_budget: "200000"

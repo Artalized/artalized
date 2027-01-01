@@ -1,0 +1,39 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "assess=false": {
+      "expected_terminals": [
+        "assess",
+        "audit"
+      ],
+      "forced_node": "assess",
+      "forced_value": "false"
+    },
+    "assess=retry-exhausted": {
+      "expected_terminals": [
+        "audit",
+        "notify_escalation"
+      ],
+      "forced_node": "assess",
+      "forced_value": "retry-exhausted"
+    },
+    "assess=retry-taken": {
+      "expected_terminals": [
+        "audit",
+        "notify_escalation"
+      ],
+      "forced_node": "assess",
+      "forced_value": "retry-taken"
+    },
+    "assess=true": {
+      "expected_terminals": [
+        "audit",
+        "notify_escalation"
+      ],
+      "forced_node": "assess",
+      "forced_value": "true"
+    }
+  },
+  "pipeline": "conditional-edge"
+}

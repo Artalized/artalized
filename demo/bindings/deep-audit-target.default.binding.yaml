@@ -1,0 +1,11 @@
+# Default wiring for the demo `deep-audit-target` pipeline (REQ-PIPELINE-152).
+#
+# Maps the agent contract to its production workflow under acme:<name>
+# (not shipped by the demo; the pipeline defaults to the mock profile).
+
+binding:
+  pipeline: deep-audit-target
+  profile: default
+  ai_tool: claude
+  resolve:
+    deep-audit-summary: acme:deep-audit-summary

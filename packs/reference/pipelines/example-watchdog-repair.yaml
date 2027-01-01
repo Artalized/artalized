@@ -1,0 +1,62 @@
+# Reference pack example -- the pipeline-level `watchdog:` block bound to a repair PIPELINE
+# instead of a skill (REQ-EXTENSION-084).
+#
+# `watchdog: {pipeline: <pack>:<id>}` starts the named pipeline as a nested run whenever a node
+# fails unexpectedly, and passes it the failed node's evidence as typed inputs (identity, failure,
+# resolved inputs, recorded output, the installed files its script, brief and contract resolve
+# to, and the run-scoped directory its patch must be published to). The engine then re-runs the
+# failed node from the published copy on its original inputs; a passing re-run is the only way a
+# pipeline binding recovers a node, so the repair pipeline never returns a replacement output.
+# Contrast `example-agent-watchdog.yaml`, whose bound SKILL returns a candidate output the engine
+# trusts on its own confidence score.
+#
+# Here `deploy` runs the installed script `flaky-deploy.sh`, which always exits non-zero. The
+# bound repair pipeline `example-watchdog-patch` writes a patched copy of that script, the engine
+# re-runs `deploy` from it, and `announce` runs afterward. The installed script is never changed.
+# A real repair pipeline adds a repair agent, a regression test that fails on the installed file
+# and passes on the patch, and a repair finding; this reference keeps only the contract so it
+# stays runnable on the mock profile with no agent.
+#
+# Topology:
+#
+#   [main] --> [deploy] --> [announce]
+#                 (fails, repaired by the bound repair pipeline,
+#                  re-run from the patched copy)
+
+pipeline:
+  id: example-watchdog-repair
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the watchdog bound to a repair pipeline.'
+  keywords:
+    - reference
+    - example
+    - watchdog
+    - repair
+  binding_profile: mock
+
+  watchdog:
+    pipeline: reference:example-watchdog-patch
+    max_attempts: 1
+
+  nodes:
+    main:
+      uuid: 265e78a6-8637-4c17-a9f4-e454f5535d1f
+      type: start
+      run_lane: main
+
+    deploy:
+      uuid: 857eafa5-af2d-4e7a-9ab1-d4b155e9fdcd
+      type: script
+      script: reference:scripts/flaky-deploy.sh
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    announce:
+      uuid: c3e92a14-fcd0-4f2b-aaf5-e52fdc547271
+      type: script
+      script: echo "announce reached because the repaired deploy succeeded"
+      input:
+        upstream_output: "${nodes.deploy.output}"

@@ -1,0 +1,11 @@
+# Mock binding for the reference `example-deep-audit` pipeline.
+#
+# Maps the one agent contract to its scripted mock workflow, so the audited run
+# needs no real LLM.
+
+binding:
+  pipeline: example-deep-audit
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-final-message-summary: mock:example-final-message-summary

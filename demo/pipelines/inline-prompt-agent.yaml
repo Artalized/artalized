@@ -1,0 +1,49 @@
+# Demo pipeline — Inline-prompt agent nodes showcase.
+#
+# Demonstrates the inline-prompt form of type: agent nodes introduced in
+# REQ-PIPELINE-036. An agent node can carry its instructions directly in the
+# pipeline YAML via a `prompt:` field instead of delegating to a workflow-pack
+# skill via `contract:`. The inline prompt undergoes the same ${...} variable
+# resolution as `input:` values, so upstream outputs can be embedded naturally.
+#
+# Topology:
+#
+#   [begin] ──► [summarise] ──► [translate]
+#    (start)     (inline-prompt  (inline-prompt agent
+#                agent, summary  translates summary using
+#                of begin output) ${pipeline.target_lang})
+#
+# Both agent nodes use `binding_profile: mock` so the pipeline runs with the
+# scripted mock workflow out of the box without a real LLM. In a live binding
+# the same YAML would invoke the configured AI tool with the inline prompt as
+# the -p argument.
+#
+# This pipeline is part of the demo project (artalized/demo).
+
+pipeline:
+  id: inline-prompt-agent
+  pack: artalized/demo
+  binding_profile: mock
+
+  variables:
+    target_lang: French
+
+  nodes:
+    begin:
+      uuid: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+      type: start
+      run_lane: main
+
+    summarise:
+      uuid: b2c3d4e5-f6a7-8901-bcde-f12345678901
+      type: agent
+      prompt: "Summarise the following input in exactly one sentence: ${nodes.begin.output}"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    translate:
+      uuid: c3d4e5f6-a7b8-9012-cdef-123456789012
+      type: agent
+      prompt: "Translate the following summary into ${pipeline.target_lang}: ${nodes.summarise.output}"
+      input:
+        summary: "${nodes.summarise.output}"

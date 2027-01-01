@@ -1,0 +1,24 @@
+{
+  "name": "improver-simulated-user",
+  "input": {
+    "intent": {
+      "type": "string"
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "conversation": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "response": {
+      "type": "string"
+    }
+  },
+  "description": "Pipeline improver simulated-user agent (REQ-PLATFORM-052): answers one interactive prompt from the target pipeline under measurement, in character as the user described by 'intent', without ever revealing it is simulated. Invoked once per prompt so its own token usage is attributable to this node rather than folded into the measurement it is answering for; excluded from cost/quality comparisons between variants.",
+  "tools": [
+    "read_input",
+    "write_output"
+  ]
+}

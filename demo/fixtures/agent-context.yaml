@@ -1,0 +1,11 @@
+# Example workspace default agent-context file (REQ-PIPELINE-124).
+#
+# Copy to `<workspace>/.artalized/agent-context.yaml` to give every AI-invoking
+# node of an isolated pipeline that declares no `context_sources` of its own
+# (neither on the node nor on its pipeline) these presets. `demo/setup.sh` does
+# not install it: several demo pipelines bind real `claude`, and a workspace
+# default would change their prompts. Node and pipeline declarations still win;
+# the run record shows `workspace` as the level of a node that took this default.
+
+context_sources:
+  - project_memory

@@ -1,0 +1,15 @@
+# Production wiring for the demo `example-pipeline-base-session-callee`
+# pipeline.
+#
+# Maps `step`'s `analyse` contract to a real workflow implementation under
+# `acme:<name>`. The real workflow file is not shipped by the demo
+# pack; this binding exists so a target deployment with the `acme`
+# pack installed can drive the callee through `claude` end-to-end, actually
+# resuming the caller's handed-down session.
+
+binding:
+  pipeline: example-pipeline-base-session-callee
+  profile: default
+  ai_tool: claude
+  resolve:
+    analyse: acme:analyse

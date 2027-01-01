@@ -1,0 +1,8 @@
+# Real wiring for the example `example-model-when` pipeline.
+
+binding:
+  pipeline: example-model-when
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-analyse: acme:example-analyse

@@ -1,0 +1,14 @@
+# Mock wiring for the example `example-context-presets` pipeline.
+#
+# All three agent nodes share the `example-analyse` contract. The mock agent
+# runs no real session and loads nothing, so the declared presets are not
+# resolved under this binding; it proves the declarations parse, inherit and
+# replace, and that the run records each node's effective sources with their
+# level (see the pipeline's own header comment).
+
+binding:
+  pipeline: example-context-presets
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

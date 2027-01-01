@@ -1,0 +1,66 @@
+# Reference pack example — selectable context for an isolated agent
+# environment (REQ-PIPELINE-085).
+#
+#   begin --> step --> override
+#
+# `agent_environment: isolated` loads nothing ambient: no workspace or user
+# instruction file, plugin or MCP server. Two positive lists opt specific
+# context back in:
+#
+# - `mcp_servers`: MCP servers by name, resolved from the workspace's
+#   `.mcp.json` and then the user's `~/.claude.json`, added beside the
+#   engine's own server and pre-allowed.
+# - `instruction_files`: workspace files by path or glob, loaded into the
+#   system prompt of every invocation.
+#
+# Declared on the pipeline, they are every AI-invoking node's default: `step`
+# inherits both. Declared on a node, they replace the default for that node:
+# `override` loads no MCP server (`[]`) and only the workspace's rule files.
+#
+# Scope under `binding_profile: mock`: the mock agent runs no real session and
+# loads nothing, so this run proves the declarations parse, inherit and
+# replace, not a loaded server or file. Switch to the `default` binding
+# (ai_tool `claude`) to load them into real sessions: startup then refuses the
+# pipeline, naming the node and the entry, until the workspace configures a
+# `reference-tools` MCP server and holds a `CLAUDE.md` and `.claude/rules/*.md`.
+
+pipeline:
+  id: example-isolated-context
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: selectable context for an isolated agent.'
+  keywords:
+    - reference
+    - example
+    - isolated
+    - context
+  binding_profile: mock
+  agent_environment: isolated
+  mcp_servers:
+    - reference-tools
+  instruction_files:
+    - CLAUDE.md
+
+  nodes:
+    begin:
+      uuid: 69b97a5a-8c54-484c-80bc-9c49815570af
+      type: start
+      run_lane: main
+
+    step:
+      uuid: 368c309d-392c-4f83-8457-76339cc0ef69
+      type: agent
+      contract: example-analyse
+      input:
+        text: "${nodes.begin.output}"
+
+    override:
+      uuid: 2f554aa2-61b7-4098-9933-dbb1a8d480e7
+      type: agent
+      contract: example-analyse
+      mcp_servers: []
+      instruction_files:
+        - .claude/rules/*.md
+      result: true
+      input:
+        text: "${nodes.step.output}"

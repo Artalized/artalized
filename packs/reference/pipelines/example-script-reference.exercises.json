@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "failed-script-hands-its-reference-to-the-repair": {
+      "mode": "snapshot-only",
+      "description": "A script node with a reference fails under a bound watchdog; the repair receives the reference text and the node is re-run from the patched copy.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {
+              "message": "seed",
+              "files": {
+                "README.md": "reference exercise\n"
+              }
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "type": "run_status",
+          "equals": "completed"
+        },
+        {
+          "type": "node_output_contains",
+          "node": "deploy",
+          "text": "patched deploy output"
+        },
+        {
+          "type": "node_output_contains",
+          "node": "patch",
+          "text": "never when credentials are refused"
+        }
+      ],
+      "binding_profile": "mock"
+    }
+  }
+}

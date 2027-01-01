@@ -1,0 +1,48 @@
+# Reference pack example — `additional_context` on a genuinely-executed `script` node.
+#
+# Contrast `example-agent-prompt-file.yaml`, where an agent node's `prompt_file:`
+# is read as LLM prompt *text*: here the `script:` field is run as a real shell process,
+# and its declared `additional_context:` is delivered to that process through the
+# `ARTALIZED_ADDITIONAL_CONTEXT` environment variable. stdin stays reserved for
+# the upstream node output, so the script reads its piped upstream input and its
+# resolved context independently.
+#
+# The `additional_context:` value references the upstream node's output
+# (`${nodes.produce.output}`); the engine resolves that reference before delivery
+# (REQ-PIPELINE-028 substitution path), so the script sees the concrete upstream
+# value, not the raw `${...}` template. Pure-`script` topology runs deterministically
+# out of the box with no binding layer or real LLM.
+
+pipeline:
+  id: example-script-additional-context
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: additional_context on a script node.'
+  keywords:
+    - reference
+    - example
+    - script
+    - additional context
+
+  nodes:
+    begin:
+      uuid: 3ce79159-ec49-4272-8e3e-712b4826d21f
+      type: start
+      run_lane: main
+
+    produce:
+      uuid: c076c737-b2a8-4a6f-89ce-6cd8e8d665c2
+      type: script
+      script: printf 'upstream-42'
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    consume:
+      uuid: 6f104d86-3f26-4a76-839e-6e173c42e62f
+      type: script
+      script: printf '[example-script-additional-context] context=%s' "$ARTALIZED_ADDITIONAL_CONTEXT"
+      additional_context: "resolved:${nodes.produce.output}"
+      input:
+        upstream_output: "${nodes.produce.output}"

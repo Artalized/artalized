@@ -1,0 +1,36 @@
+name: concierge
+description: >
+  Simulates an interactive travel-concierge agent. Asks the human two
+  questions via the human_input MCP tool — a destination and trip dates —
+  each pausing the run until the human replies, then writes a short trip plan
+  echoing the most recent answer. Emits a typed-output JSON payload on stdout
+  (the captured output blob the engine validates against the binding-resolved
+  contract's typed 'trip_plan' key). Demonstrates the engine-shipped
+  human_input dialogue (REQ-PIPELINE-048) without a real LLM.
+  REQ-PIPELINE-059: each step also carries its own leading stdout lines,
+  scripting reasoning/tool-call activity that interleaves with the
+  human_input turns instead of all emitting up front — the mock counterpart
+  to a real streaming-enabled agent's between-turn activity, visible in the
+  run monitor via the node thread's "Show reasoning" toggle.
+stdout_delay_ms: 80
+branches:
+  - default: true
+    steps:
+      - tool: human_input
+        args:
+          prompt: "Where would you like to travel?"
+        stdout:
+          - "Reviewing the traveler's request for a destination..."
+      - tool: human_input
+        args:
+          prompt: "Great choice! What dates are you thinking of?"
+        stdout:
+          - "[tool] lookup_destination(${human_response})"
+          - "Destination noted; now checking for a travel window..."
+      - tool: write_output
+        args:
+          name: "trip_plan"
+          value: "## Trip plan\n\nDates: ${human_response}. I'll put together an itinerary and share options shortly."
+        stdout:
+          - "Drafting a short itinerary summary from both answers..."
+          - '{"trip_plan": "Itinerary drafted from your destination and dates; options to follow."}'

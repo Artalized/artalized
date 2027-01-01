@@ -1,0 +1,12 @@
+# Production wiring for the example `example-exercises` pipeline.
+#
+# Maps the agent_router node's `example-exercises-router` contract to a real workflow
+# under `acme:<name>`. The reference pack does not ship that workflow;
+# the exercises run on the `mock` profile.
+
+binding:
+  pipeline: example-exercises
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-exercises-router: acme:example-exercises-router

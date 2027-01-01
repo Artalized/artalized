@@ -1,0 +1,24 @@
+name: agent-watchdog-unrecoverable
+description: >
+  Agent Watchdog (REQ-PIPELINE-060) unrecoverable scenario for the
+  `agent-watchdog-unrecoverable` demo pipeline. Simulates the recovery skill
+  attempting a repair but signaling LOW confidence in the result -- the
+  engine's recovery confidence gate does not clear, so the candidate output
+  is never trusted. The `deploy` node fails terminally exactly as it would
+  with no watchdog attached, except the incident the engine records also
+  carries the watchdog's own diagnosis, the action it attempted, and the
+  recovered-versus-failed outcome (AC-005). No mid-run human interaction is
+  ever opened, whether recovery succeeds or not.
+stdout_delay_ms: 80
+stdout:
+  - "[agent-watchdog] diagnosing deploy failure: connection refused on port 8443"
+  - "[agent-watchdog] no verified prior release record available to substitute"
+branches:
+  - default: true
+    steps:
+      - tool: signal_confidence
+        args:
+          score: 0.15
+          reasoning: "No verified replacement output is available; a low-confidence guess would be indistinguishable from a real deploy record, which is unsafe to trust."
+    stdout:
+      - "unable to safely repair the deploy output"

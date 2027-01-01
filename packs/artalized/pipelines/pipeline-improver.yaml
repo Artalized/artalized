@@ -1,0 +1,436 @@
+# Artalized native pack -- the Pipeline Improver (REQ-PLATFORM-052).
+#
+# Iteratively runs, measures, and improves a target pipeline registered in
+# the caller's own workspace: it proposes exactly one change at a time
+# (a named-check fix, or a cost/determinism/rulebook improvement), measures
+# it against every named exercise of the target (its sibling
+# `<pipeline>.exercises.json`, REQ-PLATFORM-060) across N fresh-workspace
+# runs each, and keeps the change only when every run still passes its
+# exercise checks and the
+# median cost/determinism/rulebook metric improves. Everything except the
+# agent calls below is deterministic script logic backed by the
+# already-unit-tested library modules under
+# `packs/artalized/nodes/pipeline-improver/scripts/`.
+#
+# Topology:
+#
+#   [begin] -> [validate] -> [baseline] -> [context] -> [propose:agent]
+#           -> [apply_proposal] -> [measure] -> [evaluate_prepare]
+#           -> [evaluate:agent, blind] -> [decide] --(retry, up to
+#              49 extra attempts, while nodes.decide.continue_state ==
+#              'continue')--> back to [context]
+#           -> [report] -> [gate:review] -> [apply]
+#
+# `decide`'s `retry:` block -- the engine's own node-level retry construct --
+# is what makes this an *iterative* improver without an actual cycle in the
+# DAG: each retry
+# attempt re-enters at [context], which derives the next propose call's
+# mode ("fix" when the last measurement failed a named check, else
+# "improve") and history (reverted/kept hypothesis summaries) from the
+# running session state -- never from a second, separately-authored input.
+# `max_attempts: 49` is a static upper bound (50 total measured hypotheses
+# including the first attempt); the real ceiling is the `iteration_cap`
+# input, enforced inside `decide` by `improver_decide.next_state` -- the
+# static bound only needs to be large enough that the input's own cap
+# always fires first (`improver_pipeline.py validate` refuses any
+# `iteration_cap` above 50).
+#
+# [evaluate_prepare] bundles the behaviour inventory, the variant's and
+# baseline's traces, per-output overlap and a deterministic precheck into an
+# evidence file. [evaluate] (REQ-PLATFORM-061) is a blind agent
+# (`context: fresh`, same tier as propose): it never receives the proposal's
+# summary, category, diff or rationale, only outcomes. [decide] reverts a
+# variant the evaluation judges degraded at either level even when the
+# metrics improved; evaluation tokens count toward `token_budget` only.
+# A blank `token_budget` is 200000 on an all-mock target and otherwise derived
+# from the findings file's measured costs (or refused) at [validate].
+#
+# [report] renders the closing Markdown (findings history, before/after
+# medians, cumulative diff) and writes the session's findings record
+# *before* [gate] runs, so a findings entry always exists whatever the
+# human reviewer decides -- even if the run is cancelled at the gate.
+#
+# [gate] is a `review` node over [report]'s output. Approving forwards the
+# report downstream unchanged. Rejecting re-runs [report] directly
+# (REQ-PIPELINE-051's reject loop-back) with the human's feedback in
+# `$ARTALIZED_ADDITIONAL_CONTEXT`; `improver_pipeline.py report` detects
+# that env var, records `review: rejected` in both the session state and
+# the findings file, and outputs "Rejected: the target is unchanged.
+# Approve to close the session." -- so the *next* approval on that revised
+# output closes the run through [apply] without ever touching the live
+# target. [apply] itself only copies the scratch pipeline over the live
+# target -- and re-validates the result -- when the session's own recorded
+# decision is `approved`; a `rejected` session leaves the target untouched
+# either way. See doc/pipeline-improver.md for the full contract.
+#
+# `binding_profile` is left unset so triggering this pipeline for real uses
+# the real (default) profile end to end -- the improver measures and
+# proposes changes to another pipeline, so mocking its own agents would
+# defeat the point. The e2e integration test and the demo trigger it with
+# `--binding-profile mock` explicitly instead.
+
+pipeline:
+  id: pipeline-improver
+  pack: artalized/artalized
+  user_invocable: true
+  description: Iteratively measure and improve a pipeline, keeping a change only when every exercise still passes.
+  keywords:
+    - improve pipeline
+    - tune pipeline
+    - pipeline exercises
+
+  inputs:
+    target_pipeline:
+      type: text
+      label: "Target pipeline (id or <pack>:<id>)"
+      source: external
+      # No sensible default names a pipeline this workspace actually has
+      # registered; an empty string is the deliberate "nothing to improve"
+      # sentinel `validate` refuses on, so a caller who forgets this input
+      # gets a clear startup refusal instead of an unresolved reference.
+      default: ""
+
+    iteration_cap:
+      type: text
+      label: "Number of optimization runs"
+      source: external
+      default: "3"
+
+    token_budget:
+      type: text
+      label: "Token budget"
+      source: external
+      default: ""
+
+    runs_per_variant:
+      type: text
+      label: "Runs per variant"
+      source: external
+      default: "3"
+
+    regression_tolerance:
+      type: text
+      label: "Non-targeted metric regression tolerance (fraction)"
+      source: external
+      default: "0.10"
+
+    rulebook:
+      type: text
+      label: "Rulebook path (blank = shipped default)"
+      source: external
+      default: ""
+
+    baseline_pipeline:
+      type: text
+      label: "Baseline pipeline (id or <pack>:<id>; blank = target itself)"
+      source: external
+      default: ""
+
+    measure_non_mock_exercises:
+      type: text
+      label: "Measure exercises that declare a non-mock binding_profile (true/false)"
+      source: external
+      # Operator opt-in: a mock-declared target skips exercises that declare
+      # another profile unless this is "true". The target's own declared
+      # profile is never changed.
+      default: "false"
+
+    fixture_preparation:
+      type: text
+      label: "Fixture preparation command for real runs (blank = none)"
+      source: external
+      # Operator-supplied command line run on every measured run's fixture
+      # repo through the engine's `exercise run --prepare` route, after the
+      # improver's own built-in step (commit signing off). The engine appends
+      # the repo path and exports the exercise name and pipeline path.
+      default: ""
+
+    target_binding_profile:
+      type: text
+      label: "Target binding profile (blank = target's declared)"
+      source: external
+      # The profile every measurement of the target runs on: `default` measures
+      # a target that declares `binding_profile: mock` on its real binding.
+      default: ""
+
+    workspace_root:
+      type: text
+      label: "Workspace root override (blank = caller workspace)"
+      source: external
+      # Redirects target resolution and `apply` to a
+      # disposable workspace copy; blank keeps the caller's workspace.
+      default: ""
+
+  # Returned to a calling pipeline (skill-to-pipeline reads it so its own report runs only once the
+  # improver, gate included, has finished).
+  outputs:
+    applied:
+      type: string
+      value: "${nodes.apply.applied}"
+
+  nodes:
+    begin:
+      uuid: caaa914f-a44f-4d7d-8be9-f3f032ed5b87
+      type: start
+      run_lane: main
+
+    validate:
+      uuid: 17797076-f13b-4901-85eb-82368cda1069
+      type: script
+      label: "Validate inputs and stage the improver session"
+      script: "artalized:nodes/pipeline-improver/scripts/improver_pipeline.py"
+      # REQ-PLATFORM-052: validation shells out to `artalized-engine review`
+      # to confirm the target pipeline itself starts up cleanly -- a script
+      # node's baseline sandbox posture is no host environment, so the
+      # engine binary is otherwise absent from its PATH (NODE_EXECUTABLE_ALLOWLIST).
+      capabilities:
+        run_exercises: true
+        executables:
+          - artalized-engine
+      input:
+        step: "validate"
+        upstream_output: "${nodes.begin.output}"
+        target_pipeline: "${pipeline.target_pipeline}"
+        iteration_cap: "${pipeline.iteration_cap}"
+        token_budget: "${pipeline.token_budget}"
+        runs_per_variant: "${pipeline.runs_per_variant}"
+        regression_tolerance: "${pipeline.regression_tolerance}"
+        rulebook: "${pipeline.rulebook}"
+        baseline_pipeline: "${pipeline.baseline_pipeline}"
+        target_binding_profile: "${pipeline.target_binding_profile}"
+        workspace_root: "${pipeline.workspace_root}"
+        measure_non_mock_exercises: "${pipeline.measure_non_mock_exercises}"
+        fixture_preparation: "${pipeline.fixture_preparation}"
+      outputs:
+        session_dir: {type: string}
+        scratch_pipeline_path: {type: string}
+        target_path: {type: string}
+        exercise_names: {type: string}
+        rulebook_path: {type: string}
+        baseline_pipeline_path: {type: string}
+        target_hash: {type: string}
+        runs_per_variant: {type: string}
+
+    baseline:
+      uuid: 8470660a-7b3c-4624-b35a-ceb3799d21f6
+      type: script
+      label: "Measure (or reuse a cached) baseline"
+      script: "artalized:nodes/pipeline-improver/scripts/improver_pipeline.py"
+      # REQ-PLATFORM-052: a fresh (uncached) baseline measurement runs
+      # through `improver_measure.py` exactly like `measure` does, needing
+      # the same grant.
+      #
+      # REQ-PLATFORM-074: a real-binding measurement hands the operator's sandbox
+      # opt-ins and the `claude` configuration directory to the exercise run it
+      # starts. A name reaches the node only when it is set in the server's
+      # environment.
+      capabilities:
+        run_exercises: true
+        executables:
+          - artalized-engine
+        credentials:
+          - ARTALIZED_SANDBOX
+          - ARTALIZED_SANDBOX_OAUTH_SESSION
+          - CLAUDE_CONFIG_DIR
+      input:
+        step: "baseline"
+        session_dir: "${nodes.validate.session_dir}"
+      outputs:
+        baseline_path: {type: string}
+
+    context:
+      uuid: 0756188f-c245-4f46-869c-5adf1573cd3a
+      type: script
+      label: "Derive the next propose call's mode and history"
+      script: "artalized:nodes/pipeline-improver/scripts/improver_pipeline.py"
+      input:
+        step: "context"
+        session_dir: "${nodes.validate.session_dir}"
+        upstream_output: "${nodes.baseline.baseline_path}"
+      outputs:
+        propose_mode: {type: string}
+        last_measurement: {type: string}
+        failed_checks: {type: string}
+        reverted_hypotheses: {type: string}
+        kept_so_far: {type: string}
+        usage_analysis: {type: string}
+
+    propose:
+      uuid: f9d448ea-268f-4609-9e2e-04257c039a40
+      type: agent
+      contract: improver-propose
+      label: "Propose one change"
+      input:
+        mode: "${nodes.context.propose_mode}"
+        scratch_pipeline_path: "${nodes.validate.scratch_pipeline_path}"
+        last_measurement: "${nodes.context.last_measurement}"
+        failed_checks: "${nodes.context.failed_checks}"
+        rulebook_path: "${nodes.validate.rulebook_path}"
+        reverted_hypotheses: "${nodes.context.reverted_hypotheses}"
+        kept_so_far: "${nodes.context.kept_so_far}"
+        usage_analysis: "${nodes.context.usage_analysis}"
+
+    apply_proposal:
+      uuid: f50c769e-21f7-43bd-9317-1342a451bcb7
+      type: script
+      label: "Apply the proposed edit to the scratch pipeline"
+      script: "artalized:nodes/pipeline-improver/scripts/improver_pipeline.py"
+      input:
+        step: "apply_proposal"
+        session_dir: "${nodes.validate.session_dir}"
+        edit: "${nodes.propose.edit}"
+        category: "${nodes.propose.category}"
+        change_summary: "${nodes.propose.change_summary}"
+        target_nodes: "${nodes.propose.target_nodes}"
+      outputs:
+        diff_path: {type: string}
+        category: {type: string}
+        change_summary: {type: string}
+        target_nodes: {type: string}
+
+    measure:
+      uuid: 040c5281-0f4d-41bd-8513-0f02dde98ef6
+      type: script
+      label: "Measure the proposed change"
+      script: "artalized:nodes/pipeline-improver/scripts/improver_pipeline.py"
+      # REQ-PLATFORM-052: measuring a hypothesis genuinely runs the target
+      # pipeline headlessly (`artalized-engine run`, isolated identity DB,
+      # per `improver_measure.py`) -- the same grant `validate` needs, for
+      # the same reason. REQ-PLATFORM-074: the same real-binding grants as `baseline`.
+      capabilities:
+        run_exercises: true
+        executables:
+          - artalized-engine
+        credentials:
+          - ARTALIZED_SANDBOX
+          - ARTALIZED_SANDBOX_OAUTH_SESSION
+          - CLAUDE_CONFIG_DIR
+      input:
+        step: "measure"
+        session_dir: "${nodes.validate.session_dir}"
+        category: "${nodes.apply_proposal.category}"
+        change_summary: "${nodes.apply_proposal.change_summary}"
+        diff_path: "${nodes.apply_proposal.diff_path}"
+        target_nodes: "${nodes.apply_proposal.target_nodes}"
+      outputs:
+        after_path: {type: string}
+        signature: {type: string}
+        skipped: {type: string}
+        before_path: {type: string}
+
+    evaluate_prepare:
+      uuid: cf99f615-b960-447b-adb4-5b0b44af466a
+      type: script
+      label: "Bundle behaviour evidence for the blind evaluation"
+      script: "artalized:nodes/pipeline-improver/scripts/improver_pipeline.py"
+      # Deliberately no change_summary / category / diff_path: the evaluation
+      # is blind to the proposal's intent.
+      input:
+        step: "evaluate_prepare"
+        session_dir: "${nodes.validate.session_dir}"
+        after_path: "${nodes.measure.after_path}"
+        skipped: "${nodes.measure.skipped}"
+      outputs:
+        evidence_path: {type: string}
+        skill_purpose: {type: string}
+        exercise: {type: string}
+        precheck: {type: string}
+
+    evaluate:
+      uuid: be9abfdb-7608-4864-bb81-096a54e9880a
+      type: agent
+      contract: improver-evaluate
+      context: fresh
+      label: "Blind evaluation of the variant's behaviour"
+      # `precheck` is listed first on purpose: the mock agent branches on the
+      # first input only, and the deterministic precheck is the one input that
+      # distinguishes a degraded variant from a clean one.
+      input:
+        precheck: "${nodes.evaluate_prepare.precheck}"
+        evidence_path: "${nodes.evaluate_prepare.evidence_path}"
+        skill_purpose: "${nodes.evaluate_prepare.skill_purpose}"
+        exercise: "${nodes.evaluate_prepare.exercise}"
+
+    decide:
+      uuid: ab4db621-d747-4f5a-8fe6-fce8eb5cead6
+      type: script
+      label: "Keep or revert; advance the iteration/budget counters"
+      script: "artalized:nodes/pipeline-improver/scripts/improver_pipeline.py"
+      # A change that was measured on its touched nodes alone is confirmed by one run of the whole
+      # target here, so this step needs the same grants as `measure`.
+      capabilities:
+        run_exercises: true
+        executables:
+          - artalized-engine
+        credentials:
+          - ARTALIZED_SANDBOX
+          - ARTALIZED_SANDBOX_OAUTH_SESSION
+          - CLAUDE_CONFIG_DIR
+      input:
+        step: "decide"
+        session_dir: "${nodes.validate.session_dir}"
+        category: "${nodes.apply_proposal.category}"
+        change_summary: "${nodes.apply_proposal.change_summary}"
+        # Recorded in the hypothesis so a backport handler can quote why a tier was chosen; the blind
+        # [evaluate] node never receives it.
+        rationale: "${nodes.propose.rationale}"
+        signature: "${nodes.measure.signature}"
+        skipped: "${nodes.measure.skipped}"
+        after_path: "${nodes.measure.after_path}"
+        # Set only for a harnessed remeasurement (bug-003) -- `decide`
+        # compares harness-against-harness in that case instead of the
+        # whole-target `current_reference_path` in the running session.
+        before_path: "${nodes.measure.before_path}"
+        # The blind evaluation's verdict: degraded at either level reverts
+        # the variant even when the metrics improved.
+        evaluation_overall: "${nodes.evaluate.overall}"
+        evaluation_reason: "${nodes.evaluate.reason}"
+        evaluation_effects: "${nodes.evaluate.effects}"
+        high_level_verdict: "${nodes.evaluate.high_level_verdict}"
+      outputs:
+        verdict: {type: string}
+        stop_reason: {type: string}
+        continue_state: {type: string}
+      retry:
+        # See the pipeline-level comment above for why this bound is a
+        # static 49 rather than the (dynamic) iteration_cap input.
+        max_attempts: 49
+        from: context
+        when: "nodes.decide.continue_state == 'continue'"
+
+    report:
+      uuid: 51143dfc-7d00-4ffc-9032-cf7639d1be33
+      type: script
+      label: "Render the closing report and save findings"
+      script: "artalized:nodes/pipeline-improver/scripts/improver_pipeline.py"
+      input:
+        step: "report"
+        session_dir: "${nodes.validate.session_dir}"
+        upstream_output: "${nodes.decide.continue_state}"
+      outputs:
+        report: {type: string}
+
+    gate:
+      uuid: 653b198a-08da-4507-ad63-fc0345e98bd9
+      type: review
+      label: "Review the improver's proposed changes"
+      input:
+        subject: "${nodes.report.report}"
+
+    apply:
+      uuid: 36bbd9f6-72d9-4de6-9c96-3678f3dbfc80
+      type: script
+      label: "Apply the reviewed changes on approval only"
+      script: "artalized:nodes/pipeline-improver/scripts/improver_pipeline.py"
+      # REQ-PLATFORM-052: post-apply re-validation shells out to
+      # `artalized-engine review`, the same grant `validate` needs.
+      capabilities:
+        run_exercises: true
+        executables:
+          - artalized-engine
+      input:
+        step: "apply"
+        session_dir: "${nodes.validate.session_dir}"
+        upstream_output: "${nodes.gate.output}"
+      outputs:
+        applied: {type: string}

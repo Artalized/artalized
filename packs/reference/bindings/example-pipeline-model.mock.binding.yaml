@@ -1,0 +1,13 @@
+# Mock wiring for the example `example-pipeline-model` pipeline.
+#
+# Every agent node shares the `example-analyse` contract. The mock agent runs
+# no real session, so this binding proves the model declarations and
+# their startup validation, not an observed TTL on a real request (see the
+# pipeline's own header comment).
+
+binding:
+  pipeline: example-pipeline-model
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

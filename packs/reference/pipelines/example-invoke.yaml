@@ -1,0 +1,70 @@
+# Reference pack example — `invoke:` CLI-args template and the
+# `outputs.<name>: "stdout"` shorthand (REQ-PIPELINE-034 AC-002/AC-003/AC-005).
+#
+# `invoke:` renders a CLI-args template against the node's resolved `input`
+# map and appends the rendered args to the script's own command line: `{name}`
+# interpolates a scalar; a template that is exactly `{name[*]}` decodes the
+# named input as a JSON list and expands it into one repeated flag/value pair
+# per element. `render`'s `input:` schema only accepts `${...}` expressions
+# (never inline literals), so `prepare` supplies the list value the smallest
+# way available: it captures a literal JSON array as its own `files` output
+# via the `outputs.<name>: "stdout"` shorthand (AC-005 — the value is read
+# from the last non-empty stdout line, so `prepare` never needs to write
+# $ARTALIZED_OUTPUT_FILE), and `render` references it as
+# `${nodes.prepare.files}`.
+#
+# `render` itself also uses the "stdout" shorthand to capture its own
+# rendered-args line as `rendered`, which `consume` then reads downstream —
+# proving the two constructs compose in the same node.
+
+pipeline:
+  id: example-invoke
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the invoke CLI-args template.'
+  keywords:
+    - reference
+    - example
+    - invoke
+    - cli args
+
+  inputs:
+    branch:
+      type: text
+      label: "Branch name"
+      source: external
+      default: "main"
+
+  nodes:
+    begin:
+      uuid: 9540d3d1-01c1-4901-ac66-966035e22aa0
+      type: start
+      run_lane: main
+
+    prepare:
+      uuid: c021c463-bffb-4a22-9113-aa090100412a
+      type: script
+      script: printf '["a.txt", "b.txt"]'
+      outputs:
+        files: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    render:
+      uuid: f548ed54-5aa4-4ee1-849e-ea4cb49317b5
+      type: script
+      script: echo
+      invoke:
+        args: ["--branch", "{branch}", "--file", "{files[*]}"]
+      outputs:
+        rendered: "stdout"
+      input:
+        branch: "${pipeline.branch}"
+        files: "${nodes.prepare.files}"
+
+    consume:
+      uuid: 2f7b6e8a-4c1d-4a3f-9e52-7b1c6d0a8f4e
+      type: script
+      script: 'echo "[example-invoke] rendered args: $(cat)"'
+      input:
+        rendered: "${nodes.render.rendered}"

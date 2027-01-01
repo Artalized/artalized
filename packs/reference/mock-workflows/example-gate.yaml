@@ -1,0 +1,9 @@
+name: example-gate
+description: >
+  Agent router node scenario for the reference pack. Outputs the first branch key
+  to stdout. No MCP tools are called.
+stdout:
+  - "approved"
+branches:
+  - default: true
+    steps: []

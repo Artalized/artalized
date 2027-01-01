@@ -1,0 +1,81 @@
+# Demo pipeline — a review gate with a decision form (REQ-PIPELINE-129).
+#
+#   begin --> check_recipe --> gate (review) --> publish
+#
+# `check_recipe` is a script producer that checks a recipe's ingredients
+# against the pantry. Its typed `rows` output is one row per ingredient
+# (`item`, `note`, `decision`, `comment`) and its `produces.decision_form`
+# declares how a reviewer edits them: `decision` is a closed choice
+# (keep, swap, drop) and `comment` is free text; `item` and `note` stay
+# read-only.
+#
+# `gate` is a `type: review` node on the typed rows. The Flutter review panel
+# renders the form -- one row per ingredient with a choice and a comment
+# field -- and approves with the reviewer's per-row edits in one decision;
+# `publish` receives the edited rows and `check_recipe` is not run again.
+# A rejection re-runs `check_recipe` with the feedback and discards row edits.
+#
+# Drive it headlessly with demo/scripts/review_client.py, for example
+# `--decision approved --row 0:decision=swap --row 2:comment="no eggs left"`.
+#
+# This pipeline is part of the demo project (artalized/demo). It is copied
+# into the demo workspace by demo/setup.sh and registered by demo/register.sh.
+
+pipeline:
+  id: decision-form
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    begin:
+      uuid: 1aec8bbc-ce57-4414-b0db-8506a077851a
+      type: start
+      run_lane: main
+
+    check_recipe:
+      uuid: 82a37665-beb8-429f-924e-81087763f45d
+      type: script
+      label: "Check the recipe against the pantry"
+      script: |
+        if [ -n "$ARTALIZED_ADDITIONAL_CONTEXT" ]; then
+          NOTE="re-checked: $ARTALIZED_ADDITIONAL_CONTEXT"
+        else
+          NOTE="250 g, not in stock"
+        fi
+        cat > "$ARTALIZED_OUTPUT_FILE" <<JSON
+        {"rows": [
+          {"item": "flour", "note": "500 g, in stock", "decision": "keep", "comment": ""},
+          {"item": "butter", "note": "$NOTE", "decision": "swap", "comment": ""},
+          {"item": "eggs", "note": "3, in stock", "decision": "keep", "comment": ""}
+        ]}
+        JSON
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        rows:
+          type: list
+      produces:
+        in_band: true
+        decision_form:
+          rows: rows
+          label: item
+          context: note
+          choice:
+            key: decision
+            choices: [keep, swap, drop]
+          text_fields: [comment]
+
+    gate:
+      uuid: 04909d4e-cceb-4a3d-8d74-b76fb68d45ea
+      type: review
+      label: "Review the ingredients"
+      input:
+        subject: "${nodes.check_recipe.rows}"
+
+    publish:
+      uuid: 3a0daf2a-b4ab-4bc4-81c7-70a061cbed82
+      type: script
+      label: "Publish the reviewed ingredients"
+      script: 'echo "published: $(cat)"'
+      input:
+        upstream_output: "${nodes.gate.output}"

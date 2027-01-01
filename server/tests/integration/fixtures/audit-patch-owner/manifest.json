@@ -1,0 +1,11 @@
+{
+  "name": "audit-patch-owner",
+  "version": "0.1.0",
+  "generator": {
+    "pack": "acme",
+    "command": ["python", "tools/project_acme_pack.py", "--output", "{output}"],
+    "inputs": {
+      "paths": [".acme/fragments/audit-patch-target.json"]
+    }
+  }
+}

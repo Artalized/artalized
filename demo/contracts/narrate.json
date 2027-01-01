@@ -1,0 +1,13 @@
+{
+  "name": "narrate",
+  "input": "text",
+  "output": {
+    "narration": {
+      "type": "string"
+    }
+  },
+  "description": "Narrates its reasoning and tool-call steps as incremental output to demonstrate live streaming to the run monitor, then persists the final narration via write_output.",
+  "tools": [
+    "write_output"
+  ]
+}

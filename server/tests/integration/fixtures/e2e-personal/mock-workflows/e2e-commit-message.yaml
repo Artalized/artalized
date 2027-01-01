@@ -1,0 +1,14 @@
+name: e2e-commit-message
+description: >
+  Scripted scenario for the e2e-personal quick-commit pipeline: records one fixed
+  Conventional Commits message, which the end-to-end test asserts exactly.
+stdout_delay_ms: 0
+stdout:
+  - "Writing the commit message..."
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          outputs:
+            message: "chore(e2e): commit the staged change"

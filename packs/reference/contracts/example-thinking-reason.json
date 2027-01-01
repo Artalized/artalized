@@ -1,0 +1,13 @@
+{
+  "name": "example-thinking-reason",
+  "input": "text",
+  "output": {
+    "processed_output": {
+      "type": "string"
+    }
+  },
+  "description": "Minimal extended-thinking-agent contract for the reference pack — surfaces multi-step reasoning as `[thinking]`-tagged output chunks (a distinct run-monitor segment) alongside a tool-call summary, then echoes input through write_output. Demonstrates the per-binding thinking_budget_tokens runtime mode.",
+  "tools": [
+    "write_output"
+  ]
+}

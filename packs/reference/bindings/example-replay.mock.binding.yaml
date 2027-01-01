@@ -1,0 +1,11 @@
+# Mock wiring for the reference `example-replay` pipeline.
+#
+# Maps the `example-replay-draft` contract to its scripted mock workflow and selects the
+# `artalized-mock-agent` executable, so a replay of the draft node runs without a real LLM.
+
+binding:
+  pipeline: example-replay
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-replay-draft: mock:example-replay-draft

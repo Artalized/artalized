@@ -1,0 +1,145 @@
+name: run-fix-helper-propose
+description: 'Deterministic scenario for the run fix helper''s propose agent mock profile. Keyed on the
+  failure reason: ''MOCK-GRANT'' proposes a grant remedy, ''MOCK-INPUTS'' corrected inputs, ''MOCK-EXPLAIN''
+  an explanation only, ''MOCK-PIPELINE'' a diff of the pipeline YAML, and anything else a replace_text
+  diff of DEMO-BROKEN to DEMO-FIXED in the node''s script.'
+stdout_delay_ms: 50
+stdout:
+- Diagnosing the failure...
+branches:
+- contains: MOCK-GRANT
+  steps:
+  - tool: read_input
+    args:
+      name: failure_context
+  - tool: write_output
+    args:
+      name: label
+      value: fix_proposed
+  - tool: write_output
+    args:
+      name: cause
+      value: The node needs the network capability, which its pack does not grant.
+  - tool: write_output
+    args:
+      name: remedy_kind
+      value: grant
+  - tool: write_output
+    args:
+      name: summary
+      value: Grant the network capability
+  - tool: write_output
+    args:
+      name: capability
+      value: network
+  - tool: write_output
+    args:
+      name: pack
+      value: demo
+- contains: MOCK-INPUTS
+  steps:
+  - tool: read_input
+    args:
+      name: failure_context
+  - tool: write_output
+    args:
+      name: label
+      value: fix_proposed
+  - tool: write_output
+    args:
+      name: cause
+      value: The run was triggered with an input value the node cannot use.
+  - tool: write_output
+    args:
+      name: remedy_kind
+      value: inputs
+  - tool: write_output
+    args:
+      name: summary
+      value: Use a valid count
+  - tool: write_output
+    args:
+      name: corrected_inputs
+      value:
+        count: '3'
+- contains: MOCK-EXPLAIN
+  steps:
+  - tool: read_input
+    args:
+      name: failure_context
+  - tool: write_output
+    args:
+      name: label
+      value: explanation_only
+  - tool: write_output
+    args:
+      name: cause
+      value: The failure comes from an external service; no safe automatic fix exists.
+  - tool: write_output
+    args:
+      name: remedy_kind
+      value: none
+- contains: MOCK-PIPELINE
+  steps:
+  - tool: read_input
+    args:
+      name: failure_context
+  - tool: write_output
+    args:
+      name: label
+      value: fix_proposed
+  - tool: write_output
+    args:
+      name: cause
+      value: The pipeline YAML carries a deliberately broken marker.
+  - tool: write_output
+    args:
+      name: remedy_kind
+      value: diff
+  - tool: write_output
+    args:
+      name: summary
+      value: Replace the broken marker in the pipeline
+  - tool: write_output
+    args:
+      name: target
+      value: pipeline
+  - tool: write_output
+    args:
+      name: edit
+      value:
+      - op: replace_text
+        old: DEMO-BROKEN
+        new: DEMO-FIXED
+- default: true
+  steps:
+  - tool: read_input
+    args:
+      name: failure_context
+  - tool: write_output
+    args:
+      name: label
+      value: fix_proposed
+  - tool: write_output
+    args:
+      name: cause
+      value: The script carries a deliberately broken marker that makes it exit non-zero.
+  - tool: write_output
+    args:
+      name: remedy_kind
+      value: diff
+  - tool: write_output
+    args:
+      name: summary
+      value: Replace the broken marker
+  - tool: write_output
+    args:
+      name: target
+      value: script
+  - tool: write_output
+    args:
+      name: edit
+      value:
+      - op: replace_text
+        old: DEMO-BROKEN
+        new: DEMO-FIXED

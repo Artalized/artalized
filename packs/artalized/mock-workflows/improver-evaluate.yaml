@@ -1,0 +1,114 @@
+name: improver-evaluate
+description: >
+  Deterministic scenario for the pipeline improver's blind evaluate agent mock
+  profile (REQ-PLATFORM-061). The mock can only branch on input content, so the
+  evaluate_prepare step passes a compact `precheck` string: a `"status":
+  "missing"` fragment selects the degraded verdict, `skipped` selects
+  not_evaluated, anything else is ok. Outputs are fixed strings (the mock cannot
+  template input values); the offending ids travel in the precheck itself.
+stdout_delay_ms: 50
+stdout:
+  - "Evaluating variant behaviour..."
+branches:
+  - contains: "\"status\": \"missing\""
+    steps:
+      - tool: read_input
+        args:
+          name: "evidence_path"
+      - tool: read_input
+        args:
+          name: "skill_purpose"
+      - tool: read_input
+        args:
+          name: "exercise"
+      - tool: read_input
+        args:
+          name: "precheck"
+      - tool: write_output
+        args:
+          name: "high_level_verdict"
+          value: "degraded"
+      - tool: write_output
+        args:
+          name: "high_level_reason"
+          value: "A confirmed effect is absent from the variant run."
+      - tool: write_output
+        args:
+          name: "effects"
+          value: "[{\"id\": \"missing\", \"status\": \"missing\", \"evidence\": \"absent from variant trace\"}]"
+      - tool: write_output
+        args:
+          name: "overall"
+          value: "degraded"
+      - tool: write_output
+        args:
+          name: "reason"
+          value: "in-depth: confirmed effect missing (see MISSING_EFFECTS in the precheck for ids)"
+  - contains: "skipped"
+    steps:
+      - tool: read_input
+        args:
+          name: "evidence_path"
+      - tool: read_input
+        args:
+          name: "skill_purpose"
+      - tool: read_input
+        args:
+          name: "exercise"
+      - tool: read_input
+        args:
+          name: "precheck"
+      - tool: write_output
+        args:
+          name: "high_level_verdict"
+          value: "not_evaluated"
+      - tool: write_output
+        args:
+          name: "high_level_reason"
+          value: "Run skipped; nothing to evaluate."
+      - tool: write_output
+        args:
+          name: "effects"
+          value: "[]"
+      - tool: write_output
+        args:
+          name: "overall"
+          value: "not_evaluated"
+      - tool: write_output
+        args:
+          name: "reason"
+          value: "Evaluation skipped."
+  - default: true
+    steps:
+      - tool: read_input
+        args:
+          name: "evidence_path"
+      - tool: read_input
+        args:
+          name: "skill_purpose"
+      - tool: read_input
+        args:
+          name: "exercise"
+      - tool: read_input
+        args:
+          name: "precheck"
+      - tool: write_output
+        args:
+          name: "high_level_verdict"
+          value: "achieved"
+      - tool: write_output
+        args:
+          name: "high_level_reason"
+          value: "Skill purpose achieved along the exercise run."
+      - tool: write_output
+        args:
+          name: "effects"
+          value: "[]"
+      - tool: write_output
+        args:
+          name: "overall"
+          value: "ok"
+      - tool: write_output
+        args:
+          name: "reason"
+          value: "All confirmed effects present."

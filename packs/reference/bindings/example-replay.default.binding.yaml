@@ -1,0 +1,12 @@
+# Production wiring for the reference `example-replay` pipeline.
+#
+# Maps the agent node's `example-replay-draft` contract to a real workflow under
+# `acme:<name>` with the `claude` tool. The real workflow file is not shipped by the
+# reference pack; the demo drives the pipeline via the `mock` profile.
+
+binding:
+  pipeline: example-replay
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-replay-draft: acme:example-replay-draft

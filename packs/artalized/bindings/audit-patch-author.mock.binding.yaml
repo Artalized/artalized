@@ -1,0 +1,9 @@
+# Mock wiring for the `audit-patch-author` pipeline: the author runs from its scripted mock workflow,
+# so a demo or test run yields deterministic patches with no live LLM.
+
+binding:
+  pipeline: audit-patch-author
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    audit-patch-author: mock:audit-patch-author

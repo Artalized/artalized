@@ -1,0 +1,14 @@
+# Mock wiring for the example `example-fan-out-interior-agent` pipeline.
+#
+# Maps the interior agent node's `example-analyse` contract to its scripted
+# mock workflow under `mock-workflows/` and selects the
+# `artalized-mock-agent` executable, reusing the same contract and mock
+# workflow as `example-workflow`. Used for deterministic demo and CI runs
+# that do not require a real LLM.
+
+binding:
+  pipeline: example-fan-out-interior-agent
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

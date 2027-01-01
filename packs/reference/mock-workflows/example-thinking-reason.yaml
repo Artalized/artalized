@@ -1,0 +1,25 @@
+name: example-thinking-reason
+description: >
+  Minimal extended-thinking scenario for the reference pack. Emits several
+  reasoning lines carrying the `[thinking] ` marker (plus a tool-call line and a
+  plain answer line) on stdout with a per-line delay, so the streaming binding
+  splits them into ordered incremental output chunks. The `[thinking] `-prefixed
+  chunks reproduce, on the wire, exactly what the real stream-json path emits for
+  a `thinking` block — so the run monitor renders them as a distinct, subdued
+  reasoning segment without a real LLM. The final line is the structured result
+  the engine validates against the binding-resolved contract. Also echoes input
+  through write_output to demonstrate the MCP tool-call path.
+stdout_delay_ms: 80
+stdout:
+  - "[thinking] Reading the upstream input to understand what is being asked."
+  - "[thinking] Weighing two ways to phrase the answer; the concise one is clearer."
+  - "[tool] write_output — recording the processed result."
+  - "Composing the final answer now that the reasoning is settled."
+  - '{"processed_output": "Reasoned through the request in the example agent."}'
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: processed_output
+          value: "Processed: ${input_preview}"

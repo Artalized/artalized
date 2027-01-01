@@ -1,0 +1,21 @@
+name: example-alternative-path-nary-mode
+description: >
+  Scripted mock for the example-alternative-path-nary mode selector.
+  Routes on the forwarded MODE launch input's own text (anchored on the
+  agent_router node's rendered question, per D-002), the same shape a generated
+  alternative-path region's own selector mock carries -- so a run drives
+  any arm by varying the launch input alone rather than by overriding the
+  node.
+branches:
+  - contains: "The run's MODE input was alpha"
+    stdout:
+      - alpha
+  - contains: "The run's MODE input was beta"
+    stdout:
+      - beta
+  - contains: "The run's MODE input was gamma"
+    stdout:
+      - gamma
+  - default: true
+    stdout:
+      - alpha

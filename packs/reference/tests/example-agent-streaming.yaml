@@ -1,0 +1,30 @@
+# E2E scenario for the reference streaming runtime mode (example-agent-streaming).
+#
+# Defining construct: the per-binding `streaming` flag. Under the `mock` binding
+# profile (streaming: true) the `example-stream-reason` contract resolves to its
+# scripted mock workflow, whose multi-line stdout is split into ordered
+# incremental output chunks that the engine emits live and persists for replay.
+# The agent node's final structured output is the last stdout line, unchanged by
+# streaming. Asserts the agent node completes with the streamed final marker and
+# the run completes — no live LLM.
+name: Reference — streaming agent output (per-binding streaming mode)
+description: >
+  Triggers example-agent-streaming under the mock profile (streaming enabled)
+  and asserts the agent node completes with the mock workflow's streamed final
+  output, and the run completes.
+pipeline: reference:pipelines/example-agent-streaming.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: reason
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: reason
+      contains: "Streamed reasoning through the example agent."
+
+  - wait_run_state:
+      state: completed

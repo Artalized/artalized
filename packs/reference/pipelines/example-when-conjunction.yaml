@@ -1,0 +1,101 @@
+# Copyright 2026 Dennis Logghe
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Reference pack example -- a `when` gate that needs two settings to hold
+# (REQ-PIPELINE-142).
+#
+# A `when:` gate accepts a conjunction: comparisons joined by `&&`, and the
+# node runs only when EVERY clause holds. This pipeline isolates that one
+# construct. Its gated node needs `enable_stage` to be true AND `tier` to be
+# 'premium'; the shipped defaults hold the first and not the second, so the
+# gate is false because of one clause alone.
+#
+# Why one gate and not a chain: two single-clause gates in a row (one node
+# per setting) look equivalent but are not. The first false gate prunes
+# everything below it, including the second gating node, so the outcome then
+# depends on node order and on each node's own `when_false`, and one rule
+# becomes two nodes. A conjunction is one decision on one node: it is skipped
+# when any clause is false, and `when_false` (prune by default, or continue)
+# decides what its descendants do, exactly as for a single gate.
+#
+# Topology:
+#
+#   [start:begin] --> [always] --> [premium_stage] --> [after_premium]
+#
+# Behaviour (with this pipeline's own shipped defaults,
+# `enable_stage: true`, `tier: "basic"`):
+#   1. [begin]          -- manual trigger entry point
+#   2. [always]         -- no gate, always runs
+#   3. [premium_stage]  -- gated on
+#                          `config.enable_stage == true && config.tier == 'premium'`;
+#                          the second clause is false, so this node is skipped
+#   4. [after_premium]  -- downstream of [premium_stage]; pruned along with it
+#
+# Set `tier` to `"premium"` in `example-when-conjunction.config.json` (or
+# override it per trigger through the pipeline's own config scope) and both
+# [premium_stage] and [after_premium] run. A clause naming a key neither
+# config source declares is refused at startup, naming that clause.
+#
+# The same `&&` grammar applies to an edge `when` and to `retry.when`, where
+# a `config.<key>` clause may be mixed with a `nodes.<id>.<key>` clause.
+#
+# Nodes used:
+#   start   -- manual trigger entry point
+#   script  -- deterministic processing; [premium_stage] carries the gate. No
+#              binding is needed, every node here is a script (as in
+#              `example-when-config.yaml`), so the pipeline spends no tokens.
+
+pipeline:
+  id: example-when-conjunction
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a when gate that is a conjunction of two config conditions.'
+  keywords:
+    - reference
+    - example
+    - when
+    - conjunction
+    - config
+
+  nodes:
+    begin:
+      uuid: 98406bac-adf0-494e-b7f3-732b0bbccc0b
+      type: start
+      run_lane: main
+
+    always:
+      uuid: b4aa92b5-e22b-4432-9932-cbebf06ba9b2
+      type: script
+      script: echo "[example-when-conjunction] this node always runs"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    premium_stage:
+      uuid: 950268e8-792f-49ba-8c89-70dccc5ffa58
+      type: script
+      when: config.enable_stage == true && config.tier == 'premium'
+      script: echo "[example-when-conjunction] premium stage -- runs only when both settings hold"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.always.output}"
+
+    after_premium:
+      uuid: f6c750ad-f315-4b04-a23a-469130ca0522
+      type: script
+      script: echo "[example-when-conjunction] downstream of the premium stage -- pruned with it"
+      input:
+        upstream_output: "${nodes.premium_stage.output}"

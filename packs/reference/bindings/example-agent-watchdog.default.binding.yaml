@@ -1,0 +1,12 @@
+# Default binding for the reference `example-agent-watchdog` pipeline.
+#
+# The pipeline has no agent/agent_router nodes of its own; `resolve:` stays empty.
+# The `ai_tool` field is what the engine invokes for the Agent Watchdog's
+# synthetic recovery node when this pipeline is run under a live (non-mock)
+# profile.
+
+binding:
+  pipeline: example-agent-watchdog
+  profile: default
+  ai_tool: claude
+  resolve: {}

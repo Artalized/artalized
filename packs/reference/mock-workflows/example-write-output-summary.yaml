@@ -1,0 +1,18 @@
+name: example-write-output-summary
+description: >
+  Scripted scenario for the default `write_output` delivery mode, declaring the
+  same keys as example-final-message-summary: a single batched write_output call
+  records both, the mode the final-message node is compared against.
+stdout_delay_ms: 50
+stdout:
+  - "Summarising the input..."
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          outputs:
+            summary: "A one-sentence summary of the input."
+            keywords:
+              - "alpha"
+              - "beta"

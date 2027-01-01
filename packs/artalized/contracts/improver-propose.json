@@ -1,0 +1,52 @@
+{
+  "name": "improver-propose",
+  "input": {
+    "mode": {
+      "type": "string"
+    },
+    "scratch_pipeline_path": {
+      "type": "string"
+    },
+    "last_measurement": {
+      "type": "string"
+    },
+    "failed_checks": {
+      "type": "string"
+    },
+    "rulebook_path": {
+      "type": "string"
+    },
+    "reverted_hypotheses": {
+      "type": "string"
+    },
+    "kept_so_far": {
+      "type": "string"
+    },
+    "usage_analysis": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "category": {
+      "type": "string"
+    },
+    "change_summary": {
+      "type": "string"
+    },
+    "target_nodes": {
+      "type": "string"
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "edit": {
+      "type": "string",
+      "required": false
+    }
+  },
+  "description": "Pipeline improver propose agent (REQ-PLATFORM-052): makes exactly one change to the pipeline YAML at scratch_pipeline_path -- fixing a named failed check when mode is 'fix', or proposing one offload/cost/determinism/rulebook improvement when mode is 'improve' (category 'offload' comes first whenever any agent node's usage_analysis[...].administration.counts is non-empty: one administration step moves into a new script node whose structured 'edit' is {\"offload\": {agent_node, position, script_node_id, script_node, agent_input, agent_prompt_field, agent_prompt, rewire, script_files}}) -- and reports what it changed. Never re-attempts a change matching a reverted hypothesis's summary. Edits only that one file (and, for determinism changes, new script files next to it); in 'improve' mode a remove-list item from usage_analysis may be proposed as category 'cost' whose 'edit' is {node, field: \"tools\", value: [<declared tools minus removed>]} (when the node declares no tools, the offered built-in set minus the removed tools); the optional 'edit' output carries a structured {node, field, value} description of the change for profiles that cannot edit files directly.",
+  "tools": [
+    "read_input",
+    "write_output"
+  ]
+}

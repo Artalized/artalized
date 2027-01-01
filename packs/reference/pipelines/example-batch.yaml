@@ -1,0 +1,80 @@
+# Reference pack example -- the `batch:` field in isolation
+# (REQ-PIPELINE-131).
+#
+# Demonstrates a single-shot agent node that sends its work as a Message
+# Batches request at half price, once per branch of a parallel fan-out:
+#
+#   begin --> branches (fan-out) --> translate (single_shot + batch agent)
+#                                      --> sync (merge) --> report
+#
+# - `translate` declares `single_shot: true` and `batch: true`. Under a real
+#   binding every branch's invocation is one request of ONE Message Batches
+#   job; the run parks while the job is open (state `waiting_for_batch`, shown
+#   with the job's submission time), holds no engine worker or lane slot, and
+#   resumes from the job's answers, matched to each branch by custom id. The
+#   answers arrive within 24 hours, most within an hour.
+# - Under the `default` binding (`ai_tool: claude`) the server environment must
+#   hold ARTALIZED_MESSAGES_API_KEY (or ANTHROPIC_API_KEY); without it startup
+#   refuses `batch: true` rather than running the node live at full price.
+# - Under the `mock` binding the node runs on the scripted mock backend, so this
+#   pipeline completes with no network call, no credential and no wait.
+# - Startup also refuses `batch: true` on a node that is not a `single_shot`
+#   agent node and inside a `concurrency: sequential` fan-out. See
+#   doc/nodes/agent.md and doc/assistant-backends.md.
+
+pipeline:
+  id: example-batch
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a batch-mode single-shot agent node in a parallel fan-out.'
+  keywords:
+    - reference
+    - example
+    - batch
+    - messages-batches
+    - single-shot
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 0d68b465-0555-4557-9130-8702f843b1aa
+      type: start
+      run_lane: main
+
+    branches:
+      uuid: ea00285d-7f30-4b2e-80ee-f6f0dbb35a08
+      type: fan-out
+      items:
+        - bonjour
+        - hallo
+      concurrency: parallel
+      policy: partial_success
+      outputs:
+        translations: "${nodes.translate.output}[]"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    translate:
+      uuid: 279f9926-df76-4055-8d12-a476bed4be99
+      type: agent
+      contract: example-batch-translate
+      single_shot: true
+      batch: true
+      additional_context: "Translate the greeting to English."
+      input:
+        upstream_output: "${nodes.branches.output}"
+        text: "${item.value}"
+
+    sync:
+      uuid: e2b865db-c11d-4e0f-955d-4b98a5434927
+      type: merge
+      input:
+        upstream_output: "${nodes.translate.output}"
+
+    report:
+      uuid: b8115f8c-3ff9-4496-87dc-e31d4404247e
+      type: script
+      script: echo "[example-batch] every branch answered"
+      input:
+        upstream_output: "${nodes.sync.output}"
+        translations: "${nodes.branches.translations}"

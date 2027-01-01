@@ -1,0 +1,32 @@
+# Noop pack -- the smallest end-to-end pipeline the platform ships.
+#
+# Both nodes reference their script by its pack *address*,
+# `<pack>:scripts/...`. That address resolves the same way whichever layer
+# answers it -- a workspace's authored or fetched directory, or the platform
+# pack source for a first-party pack like this one, which resolves with no
+# install at all (REQ-PLATFORM-031). A source-relative `packs/noop/scripts/...`
+# path would resolve in no layer, and a `script:` value that resolves to no
+# file is treated as an inline shell body -- so it would silently run as a
+# shell command and exit 127. The `git-ops` pack follows the same convention.
+
+pipeline:
+  id: noop-test
+  pack: artalized/noop
+  description: Run the smallest end-to-end pipeline the platform ships, to check an install.
+  keywords:
+    - noop
+    - smoke test
+    - install check
+  nodes:
+    pass:
+      uuid: a9017f0d-c4f7-4496-81bb-8f8caf84129b
+      type: script
+      script: noop:scripts/pass.sh
+      outputs:
+        output: "stdout"
+    echo:
+      uuid: 16496e3d-de27-4545-8a22-29a57c1f76df
+      type: script
+      script: noop:scripts/echo.sh
+      input:
+        upstream_output: "${nodes.pass.output}"

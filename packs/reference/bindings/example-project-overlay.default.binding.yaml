@@ -1,0 +1,11 @@
+# Real wiring for the example `example-project-overlay` pipeline: the overlay's
+# `mcp_servers` and `tools` are loaded into real `claude` sessions. Startup
+# refuses the pipeline until the workspace configures the `reference-tools` MCP
+# server the demo overlay names (in `.mcp.json` or `~/.claude.json`).
+
+binding:
+  pipeline: example-project-overlay
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-analyse: acme:example-analyse

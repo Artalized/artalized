@@ -1,0 +1,77 @@
+# Reference pack example — element-constrained agent output plus a per-node
+# output-retry ceiling (REQ-EXTENSION-036).
+#
+# Demonstrates the two halves of runtime output-contract enforcement that a
+# type name alone cannot express:
+#
+#   1. `items` / `pattern` on the contract's output block. The engine already
+#      validated an agent's captured outputs on node exit, but `type: list`
+#      accepted ANY list and `type: string` accepted ANY string — a one-element
+#      list holding a prose paragraph passed. The `example-select-identifiers`
+#      contract constrains each element of `IDENTIFIERS` to a single
+#      whitespace-free token, so prose is rejected at the producing node instead
+#      of reaching a downstream consumer.
+#   2. `retry_budget:` on the agent node. When validation fails, the engine
+#      re-prompts the SAME agent session with the structured validation error
+#      injected as context. `retry_budget:` caps how many re-prompts THIS node
+#      gets, overriding the engine-wide `ARTALIZED_AGENT_OUTPUT_RETRY_BUDGET`
+#      default for this node only.
+#
+# `retry_budget:` is NOT the `retry:` block of `example-bounded-retry.yaml`.
+# The two are unrelated and must not be confused:
+#
+#   retry:        region retry — re-enters an UPSTREAM node ('from') in a NEW
+#                 node_run when a deciding node's typed output stays truthy.
+#   retry_budget: output-schema retry — re-prompts THIS agent IN-TURN, in the
+#                 same session, only when its own captured outputs fail schema
+#                 validation. Bounded to 0..10; `0` fails on the first
+#                 non-conforming write with no re-prompt.
+#
+# Topology:
+#
+#   [start:begin] ──► [select] ──► [consume]
+#
+# Behaviour (scripted mock workflow):
+#   1. [begin]   — manual trigger entry point
+#   2. [select]  — agent node; its scripted workflow calls write_output with a
+#                  conforming IDENTIFIERS list, so element validation passes on
+#                  the first attempt and no re-prompt is spent
+#   3. [consume] — reads one validated element back out of the variable store
+#
+# Nodes used:
+#   start   — manual trigger entry point
+#   agent   — contract-bound agent carrying `retry_budget:`
+#   script  — deterministic downstream consumer
+
+pipeline:
+  id: example-output-retry-budget
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: element-constrained output with a per-node retry ceiling.'
+  keywords:
+    - reference
+    - example
+    - output retry
+    - budget
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 5c1f3a78-2b94-4d6e-8f07-1a3c9e5d7b62
+      type: start
+      run_lane: main
+
+    select:
+      uuid: e4a7b219-8d35-4c60-9f1a-6b2d8c40e7f3
+      type: agent
+      contract: example-select-identifiers
+      retry_budget: 1
+      input:
+        text: "${nodes.begin.output}"
+
+    consume:
+      uuid: 71d6c082-4f9a-4e23-b58c-0d3a6f19e2b4
+      type: script
+      script: echo "[example-output-retry-budget] downstream consumed the validated identifiers"
+      input:
+        identifiers: "${nodes.select.IDENTIFIERS}"

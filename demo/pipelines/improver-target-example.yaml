@@ -1,0 +1,35 @@
+# Demo target pipeline for the Pipeline Improver (REQ-PLATFORM-052).
+#
+# A tiny, deterministic, script-only pipeline (mock binding, no live LLM)
+# that demo/scripts/pipeline_improver_demo.py points the improver at: it
+# exists purely to carry one obvious, fixable rulebook violation --
+# `target_node` declares no `label` (rulebook rule R1) -- so the improver's
+# own `improver-propose` mock workflow (packs/artalized/mock-workflows/
+# improver-propose.yaml) has a concrete, real edit to propose and the
+# measured before/after `rulebook_violations` metric (2 -> 1) shows a
+# genuine improvement, the same shape
+# pipeline/tests/test_pipeline_improver_e2e.py proves against in isolation.
+#
+# Never launched directly from the demo picker's own action -- it has no
+# meaningful standalone output -- but it is `user_invocable: true` so it
+# registers and can be inspected like any other demo pipeline; the intended
+# entry point is always the improver script, never this file.
+
+pipeline:
+  id: improver-target-example
+  pack: artalized/demo
+  user_invocable: true
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: a1b2c3d4-0001-4a5b-8c6d-7e8f90123456
+      type: start
+      run_lane: main
+
+    target_node:
+      uuid: a1b2c3d4-0002-4a5b-8c6d-7e8f90123456
+      type: script
+      script: echo "[improver-target-example] target_node ran"
+      outputs:
+        output: stdout

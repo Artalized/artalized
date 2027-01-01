@@ -1,0 +1,73 @@
+# Reference pack example -- a fan-out that runs its branches one at a time, in item order.
+#
+# Isolates the fan-out `concurrency` field:
+#
+#   - `concurrency: sequential` is a guarantee: a branch starts only once the
+#     previous branch has reached a terminal state, in item order. The default,
+#     `concurrency: parallel`, starts branches concurrently with no ordering promise (see
+#     example-fan-out-parallel).
+#   - `policy: fail_fast` (the default) pairs with it: a failed branch stops the run of
+#     every later branch, which is recorded as `not_started`. Under `partial_success`
+#     the next branch still starts.
+#   - While the run is live, `runs.get` lists every branch of the fan-out with its
+#     status in `fan_out_branches`, so the branches that have not started read `pending`.
+#   - A continuation (REQ-PIPELINE-134) of a run that failed inside the fan-out reuses
+#     the branches that completed and resumes at the one that failed.
+#   - The interior `step` node runs once per branch; the aggregated `done` output keeps
+#     item order, and `report` reads it after the merge barrier.
+
+pipeline:
+  id: example-fan-out-sequential
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a sequential fan-out runs its branches one at a time in item order.'
+  keywords:
+    - reference
+    - example
+    - fan-out
+    - sequential
+
+  nodes:
+    begin:
+      uuid: 83bef59e-bf33-43e9-99d9-2311c7e72179
+      type: start
+      run_lane: main
+
+    steps:
+      uuid: 192c9dda-0b59-48f2-a38a-432df4938bf6
+      type: fan-out
+      items:
+        - first
+        - second
+        - third
+      concurrency: sequential
+      policy: fail_fast
+      outputs:
+        done: "${nodes.step.output}[]"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    step:
+      uuid: 1817d0e6-46f6-4912-828d-557aa2d7fb03
+      type: script
+      script: |
+        python3 -c 'import sys, json; d = json.load(sys.stdin); print("done:" + d.get("branch", "?"))'
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.steps.output}"
+        branch: "${item.value}"
+
+    sync:
+      uuid: 4dacc210-84bb-4974-8b37-bd9fbf5e2c07
+      type: merge
+      input:
+        upstream_output: "${nodes.step.output}"
+
+    report:
+      uuid: bd99b132-cf1d-4de6-8b9e-318c84deef1d
+      type: script
+      script: echo "[example-fan-out-sequential] every branch ran in item order"
+      input:
+        upstream_output: "${nodes.sync.output}"
+        done: "${nodes.steps.done}"

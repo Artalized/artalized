@@ -1,0 +1,16 @@
+name: example-replay-draft
+description: >
+  Scripted mock workflow for the reference pack's replay example. Calls write_output
+  with the declared processed_output key. The value is built from the node's input
+  only, never from its prompt, so a replay with a patched prompt returns the same
+  output: the example shows the replay mechanics, not a prompt improvement.
+stdout_delay_ms: 50
+stdout:
+  - "Drafting a summary of the input..."
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: "processed_output"
+          value: "Draft: ${input_preview}"

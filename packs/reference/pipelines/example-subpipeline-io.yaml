@@ -1,0 +1,74 @@
+# Reference pack example — the subpipeline I/O boundary in isolation.
+#
+# Demonstrates the two fields the boundary adds on top of the plain nested-
+# pipeline construct (see `example-pipeline-nested` for that primitive):
+#
+#   - a call-site `inputs:` map on the `pipeline` node. Each value is a
+#     `${...}` expression resolved in THIS pipeline's scope, a scalar literal,
+#     or the longhand `{default: <scalar>}` marking an optional parameter the
+#     call site binds no parent value for. All three forms appear below.
+#   - a top-level `outputs:` block on the invoked pipeline, read back here as
+#     `${nodes.<invocation_id>.<output_name>}`. The target is `sub-validate`
+#     (`demo/pipelines/sub-validate.yaml`), which declares the parameter
+#     surface bound below and returns a single `verdict`.
+#
+# The boundary is closed in both directions. The subpipeline cannot reach
+# `${pipeline.region}` or `${nodes.seed.output}` on its own — it sees them only
+# because they are bound here. Symmetrically, `report` may read only `verdict`;
+# any other key on `call` is rejected at registration, as is a call site that
+# omits a parameter the subpipeline needs.
+#
+# Register `sub-validate` alongside this pipeline so the engine can resolve the
+# reference.
+
+pipeline:
+  id: example-subpipeline-io
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the subpipeline input and output boundary.'
+  keywords:
+    - reference
+    - example
+    - subpipeline
+    - outputs
+
+  variables:
+    region: "eu-west"
+
+  nodes:
+    begin:
+      uuid: 1d7f3a95-0c48-4b21-9e63-7a2c5f08b4d6
+      type: start
+      run_lane: main
+
+    seed:
+      uuid: 2e8a4b06-1d59-4c32-8f74-6b3d0a19c5e7
+      type: script
+      script: echo "quarterly release notes"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    call:
+      uuid: 3f9b5c17-2e60-4d43-9085-7c4e1b2ad6f8
+      type: pipeline
+      pipeline: sub-validate
+      input:
+        upstream_output: "${nodes.seed.output}"
+      inputs:
+        # An upstream node output, resolved in the parent's scope.
+        analysis: "${nodes.seed.output}"
+        # A parent variable — not inherited, passed explicitly.
+        environment: "${pipeline.region}"
+        # An optional parameter: the call site binds no parent value, so the
+        # engine seeds this declared default into the subpipeline's scope.
+        strictness:
+          default: "normal"
+
+    report:
+      uuid: 4a0c6d28-3f71-4e54-a196-8d5f2c3be709
+      type: script
+      script: 'echo "[example-subpipeline-io] returned: $(cat)"'
+      input:
+        upstream_output: "${nodes.call.verdict}"

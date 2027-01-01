@@ -1,0 +1,13 @@
+{
+  "name": "example-analyse",
+  "input": "text",
+  "output": {
+    "processed_output": {
+      "type": "string"
+    }
+  },
+  "description": "Minimal agent contract for the reference pack \u2014 echoes input through write_output to demonstrate the MCP tool-call path.",
+  "tools": [
+    "write_output"
+  ]
+}

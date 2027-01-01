@@ -1,0 +1,74 @@
+# Reference pack example — `output_delivery: final_message` on `type: agent` nodes
+# in isolation.
+#
+# Demonstrates the opt-in delivery mode (REQ-PIPELINE-116): two sibling agent
+# nodes declare the same typed outputs (`summary`, `keywords`), one with
+# `output_delivery: final_message` (the agent ends its final message with one
+# fenced ```json block holding the declared keys, the engine validates them
+# exactly as it validates write_output, and the node is given no write_output
+# directive -- so it spends no write_output tool turn) and one omitting the field
+# (the pre-existing `write_output` default). Both modes coexist on this one
+# pipeline with no code change between runs.
+#
+# Topology:
+#
+#   [start:begin] ──► [summarise_final_message] ──► [consume]
+#                 └─► [summarise_write_output]
+#
+# Behaviour (scripted mock workflows):
+#   1. [begin]                   — manual trigger entry point
+#   2. [summarise_final_message] — its scripted workflow prints the structured
+#                                  block as its final message; the engine stores
+#                                  `summary` and `keywords` from it
+#   3. [summarise_write_output]  — its scripted workflow calls write_output for
+#                                  the same keys (the default mode)
+#   4. [consume]                 — reads a typed output of the final-message node
+#                                  back out of the variable store
+#
+# `binding_profile: mock` keeps out-of-the-box demo runs on the scripted mock
+# workflows (no real LLM required); see
+# `doc/cost/REQ-PIPELINE-116-benchmark-results.md` for the
+# real-model measurement the recommended default in
+# `doc/pipeline-authoring.md` is based on.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-final-message-outputs
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: final_message output delivery for agent nodes.'
+  keywords:
+    - reference
+    - example
+    - outputs
+    - final message
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: c1633052-fceb-481e-828d-11e6754b334f
+      type: start
+      run_lane: main
+
+    summarise_final_message:
+      uuid: 2dbf6fbb-ee0d-4a08-b525-4392294734ff
+      type: agent
+      contract: example-final-message-summary
+      output_delivery: final_message
+      input:
+        text: "${nodes.begin.output}"
+
+    summarise_write_output:
+      uuid: 5935b7e8-a832-4f67-90af-5a0d745b7f6d
+      type: agent
+      contract: example-write-output-summary
+      input:
+        text: "${nodes.begin.output}"
+
+    consume:
+      uuid: 843d11c9-1584-4512-b709-6744c9505597
+      type: script
+      script: echo "[example-final-message-outputs] downstream consumed the final-message outputs"
+      input:
+        summary: "${nodes.summarise_final_message.summary}"

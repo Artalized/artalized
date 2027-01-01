@@ -1,0 +1,104 @@
+# Demo pipeline — Agent Watchdog autonomous recovery (REQ-PIPELINE-060).
+#
+# End-to-end scenario for the run-level Agent Watchdog: a script node hits an
+# unhandled runtime failure (non-zero exit, no return-code routing) and the
+# engine invokes the pipeline-level `watchdog:` block's bound recovery skill
+# through the existing agent execution path. The scenario always signals high
+# confidence, so the deploy node completes with a repaired output carrying
+# the durable "recovered-with-synthetic-output" marker, and the run proceeds
+# to the next node instead of failing terminally.
+#
+# Distinct from the unrelated `watch:`-node condition monitor, which this
+# codebase separately calls the "server watchdog" -- see
+# packs/reference/pipelines/example-conditional-watchdog.yaml for that one.
+#
+# Topology:
+#
+#   [main] ──► [prepare] ──► [deploy] ──► [announce]
+#                              (fails,
+#                               recovered by
+#                               the Agent Watchdog)
+#
+# Behaviour:
+#   1. [main]     — manual trigger entry point
+#   2. [prepare]  — always succeeds, proves the run started normally
+#   3. [deploy]   — exits 2 with diagnostic stderr; no outputs routing, so the
+#                   failure is an unhandled runtime failure after its own
+#                   (zero, for a script node) retry budget is exhausted --
+#                   exactly the trigger the Agent Watchdog is armed for. The
+#                   engine invokes the bound `mock:agent-watchdog-recovery`
+#                   skill with the failed node's identity, failure_reason,
+#                   and output_detail injected as context; the scenario signals
+#                   high confidence, so [deploy] completes with the repaired
+#                   output and the recovered marker.
+#   4. [announce] — downstream of [deploy]; reached because recovery
+#                   succeeded (contrast with demo/pipelines/incident-store.yaml,
+#                   where the sibling node is never reached)
+#
+# Inspect the recovered node headlessly:
+#   sqlite3 ~/.artalized/identity.db \
+#     "select status, output, output_detail from node_runs where node_id = 'deploy' order by start_timestamp desc limit 1;"
+# or in the UI: open the run monitor, select the completed [deploy] node, and
+# look for the recovered-by-watchdog indicator in its detail panel.
+#
+# See demo/pipelines/agent-watchdog-unrecoverable.yaml for the sibling
+# scenario where the recovery confidence gate does not clear.
+#
+# REQ-PIPELINE-063: `max_attempts`/`max_budget` bound recovery cost for
+# API-metered deployments. This pipeline shows the SUBSCRIPTION profile:
+# `max_budget` is left unset (unlimited) because subscription-based usage has
+# no direct per-call cost, so there is nothing to cap, and `max_attempts: 2`
+# allows a second recovery cycle that costs nothing extra. The scripted skill
+# clears the confidence gate on the first cycle, so `deploy` recovers on
+# attempt 1 and the run monitor's watchdog marker reads "attempt 1 of 2"
+# while it recovers (REQ-UI-114). The documented default -- both fields
+# omitted, which resolves to 1 attempt and an unlimited budget -- is what
+# demo/pipelines/agent-watchdog-environmental.yaml declares. See
+# demo/pipelines/agent-watchdog-unrecoverable.yaml for the sibling
+# API-METERED profile, which sets both fields and runs both attempts.
+
+pipeline:
+  id: agent-watchdog
+  pack: artalized/demo
+  binding_profile: mock
+  user_invocable: true
+
+  watchdog:
+    skill: mock:agent-watchdog-recovery
+    enabled: true
+    # Subscription profile (REQ-PIPELINE-063): up to 2 recovery cycles per
+    # node, unlimited per-run budget (`max_budget` omitted). Declared
+    # explicitly so the demo surfaces the field and the run monitor's
+    # recovering marker shows a real bound ("attempt 1 of 2", REQ-UI-114).
+    max_attempts: 2
+
+  nodes:
+    main:
+      uuid: 1b1c9f9a-2d3e-4f5a-8b6c-7d8e9f0a1b2c
+      type: start
+      run_lane: main
+
+    prepare:
+      outputs:
+        output: "stdout"
+      uuid: 2c2d0a0b-3e4f-5a6b-9c7d-8e9f0a1b2c3d
+      type: script
+      script: echo "[agent-watchdog] prepare — always succeeds"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    deploy:
+      outputs:
+        output: "stdout"
+      uuid: 3d3e1b1c-4f5a-6b7c-0d8e-9f0a1b2c3d4e
+      type: script
+      script: demo/scripts/deploy_needs_recovery.py
+      input:
+        upstream_output: "${nodes.prepare.output}"
+
+    announce:
+      uuid: 4e4f2c2d-5a6b-7c8d-1e9f-0a1b2c3d4e5f
+      type: script
+      script: echo "[agent-watchdog] announce — reached because the watchdog recovered deploy"
+      input:
+        upstream_output: "${nodes.deploy.output}"

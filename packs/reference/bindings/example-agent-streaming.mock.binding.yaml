@@ -1,0 +1,15 @@
+# Mock wiring for the example `example-agent-streaming` pipeline.
+#
+# Maps the `example-stream-reason` contract to its scripted mock workflow and
+# selects the `artalized-mock-agent` executable. `streaming: true` selects the
+# engine's incremental-chunk path: the mock agent's multi-line output is split
+# into ordered chunks that are emitted live and persisted for replay, so a
+# deterministic demo/CI run exercises the streaming construct without a real LLM.
+
+binding:
+  pipeline: example-agent-streaming
+  profile: mock
+  ai_tool: artalized-mock-agent
+  streaming: true
+  resolve:
+    example-stream-reason: mock:example-stream-reason

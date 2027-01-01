@@ -1,0 +1,15 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "default": {
+      "expected_terminals": [
+        "multi_turn",
+        "single_shot"
+      ],
+      "forced_node": "",
+      "forced_value": ""
+    }
+  },
+  "pipeline": "example-single-shot-caching"
+}

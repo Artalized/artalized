@@ -1,0 +1,80 @@
+# Reference pack example — bounded retry via a node-level `retry:` block
+# (REQ-EXTENSION-026).
+#
+# Demonstrates re-entering an upstream region a fixed number of times while a
+# deciding node's own typed output stays truthy, falling through to the
+# normal downstream path once the bound is hit or the condition clears --
+# never stalling or raising.
+#
+# Topology:
+#
+#   [start:begin] ──► [attempt] ──► [decide] ──► [downstream]
+#                         ▲             │
+#                         └─── retry ───┘  (up to 2 extra attempts)
+#
+# Behaviour (scripted mock workflow):
+#   1. [begin]      — manual trigger entry point
+#   2. [attempt]    — deterministic work re-executed on every retry attempt
+#   3. [decide]     — declares typed output `verdict`; carries
+#                     `retry: {max_attempts: 2, from: attempt, when:
+#                     nodes.decide.verdict == 'retry'}`. The scripted
+#                     workflow answers "retry" on the first two attempts and
+#                     "ok" on the third, so [attempt]/[decide] each run three
+#                     times total (the original attempt plus two retries)
+#                     before the bound and the condition agree to stop.
+#   4. [downstream] — runs exactly once, after the final attempt settles
+#
+# Each attempt is its own `node_runs` row (short_id suffixed with the attempt
+# number), so the run monitor's history shows every attempt individually
+# rather than one row being overwritten.
+#
+# Nodes used:
+#   start   — manual trigger entry point
+#   script  — deterministic processing; [decide] carries the `retry:` block
+
+pipeline:
+  id: example-bounded-retry
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: bounded retry on a node.'
+  keywords:
+    - reference
+    - example
+    - retry
+    - bounded retry
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 9a2c9c6f-2d3a-4c9f-8a2b-9d6f1e7a5c31
+      type: start
+      run_lane: main
+
+    attempt:
+      uuid: 3f4d8b2e-6c1a-4f9d-9e2b-7a3c5d8f1b64
+      type: script
+      script: echo "[example-bounded-retry] attempt — re-executed on every retry"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    decide:
+      uuid: c1e7a9d4-5f2b-4a8c-8d3e-2b6f9c4a7e15
+      type: script
+      script: reference:scripts/bounded_retry_decide.py
+      input:
+        upstream_output: "${nodes.attempt.output}"
+      outputs:
+        verdict: "stdout"
+      retry:
+        max_attempts: 2
+        from: attempt
+        when: nodes.decide.verdict == 'retry'
+
+    downstream:
+      uuid: 6d8e1a3c-9b4f-4d7e-8a1c-3f5b9d2e6a48
+      type: script
+      script: echo "[example-bounded-retry] downstream — runs once, after the final attempt"
+      input:
+        upstream_output: "${nodes.decide.verdict}"

@@ -1,0 +1,379 @@
+# Artalized native pack -- the pipeline supervisor (REQ-CLI-035).
+#
+# Runs one target pipeline of the caller's project under supervision and reports what happened.
+# It previews the spend, stops for an explicit authorization when the target spends tokens or needs
+# credentials the session does not hold, launches the target run, watches it for a stall, gathers
+# the recorded evidence of a failure or stall, classifies it, runs the zero-spend reproduction of a
+# product defect once, ends the target run through `artalized runs cancel`, and closes with the
+# per-node tokens and a residue report. Every deterministic step is a script node that reads only
+# the public `artalized` CLI's JSON; the one agent node, `classify`, judges recorded evidence.
+#
+# Topology:
+#
+#   [begin] -> [snapshot] -> [preflight] -> [authorize:review] -> [launch] -> [watch]
+#           -> [evidence] -> [classify:agent] -> [reproduce] -> [cleanup] -> [usage] -> [report]
+#
+#   The edges into [authorize], [evidence] and [reproduce] carry deterministic edge conditions:
+#   - [authorize] runs only when [preflight] reports `requires_authorization`; a zero-spend,
+#     credential-free target skips it and [launch] runs straight from [preflight].
+#   - [evidence] (and so [classify]) runs only when [watch] reports a run status other than
+#     `completed`, that is a stall or a failed terminal run; a completed run goes [watch] ->
+#     [cleanup] -> [usage] -> [report] and spends no classifier tokens.
+#   - [reproduce] runs only for a `product` classification; any other classification is reported as
+#     [classify] returned it.
+#   A ceiling refusal in [preflight] fails that node with a named reason, so [launch] never runs and
+#   no node of the target pipeline executes. [cleanup], [usage] and [report] always run after a
+#   launch, in that order: [cleanup] ends the target run, so [usage] reads the ledger of a run that
+#   no longer changes, and [report] assembles the one run output.
+#
+# Authorization stays with the chat session: [authorize] is a `review` gate that the assistant
+# answers only after the human authorizes, and the pipeline never grants spend or credentials
+# itself. In a `--non-interactive` run the gate ends the run `halted` instead of waiting, so an
+# unattended supervision never spends on its own say-so.
+#
+# Handbook choices (doc/pipeline-authoring.md):
+# - Node type selection (#node-type-selection): `script` for every deterministic step (snapshot,
+#   preflight, launch, watch, evidence, reproduce, cleanup, usage, report); `review` for the human
+#   authorization; `agent` only for `classify`, the one judgement. The gating decisions are
+#   computable from a node's own typed output, so they are deterministic edge conditions, never a
+#   `agent_router` node. No `when:` gate: the decisions read run-time output, not config
+#   (#config-gating).
+# - Node granularity (#node-granularity): one node per stage. The stages differ in capability
+#   (`artalized` and `git`, network), in failure meaning (a preflight refusal versus a residue) and
+#   in whether they run at all on a path, so packing them would widen every node's grant.
+# - Fan-out boundaries (#fan-out-boundaries): none. One target run is supervised per supervision
+#   run; supervising several is several runs.
+# - Session mode (#session-mode): `context: fresh` (the default) on `classify`. It reads one
+#   evidence document and needs no earlier session state.
+# - Model tier (#model-tier): `sonnet`. Telling a driver or fixture defect from a product defect is
+#   judgement work, and a confident wrong answer routes a fix to the wrong place; the node is called
+#   once per failed or stalled run, so the tier's cost is bounded. `haiku` was not chosen for that
+#   reason; `opus` has no stated need.
+# - Agent session context (#agent-session-context): the engine's isolated environment applies (no
+#   `agent_environment` declaration needed), `interpolate_inputs` embeds the evidence into the
+#   prompt, and the contract declares no tools. The evidence is a JSON document whose run-state
+#   strings sit under `quoted_run_state`, so the node reads them as data.
+# - Output delivery (#output-delivery): `final_message`. The node returns a token, a short list of
+#   citations and a sentence and needs no tool to produce them. The citation list is a structured
+#   value, outside the handbook's scalar threshold; `run-auditor` returns a list the same way, and a
+#   `write_output` turn would re-read the evidence-sized session for three small values.
+# - Script network and credentials (#script-network-and-credentials): every stage that calls the
+#   `artalized` CLI declares `executables: [artalized]`, `network: true` and the
+#   `ARTALIZED_SERVER_URL` credential (the CLI reaches only a localhost server and discovers it from
+#   the workspace when the variable is unset). [snapshot] needs only `git`, [cleanup] needs `artalized`
+#   and `git`, and [report] needs nothing. No stage sets, forwards or grants a credential; a request
+#   is not a grant, and operator policy still narrows it.
+# - Timeouts: a stage has no time limit unless the operator sets the sandbox wall clock, so
+#   [preflight] prints `none` per stage. [watch] ends at the first stall or the target's terminal
+#   state; the run-level timeout given when the supervision is launched bounds the whole run, so
+#   keep it above the target's expected duration.
+#
+# `binding_profile` is left unset at pipeline level: supervising a real pipeline classifies on the
+# real binding, and a demo or test triggers it with `--binding-profile mock` (which maps the
+# classifier to its scripted workflow). The `binding_profile` input below is the target's own
+# profile and is handed to the launch unchanged.
+
+pipeline:
+  id: pipeline-supervisor
+  pack: artalized/artalized
+  user_invocable: true
+  # The supervisor only observes the worktree it is started in; the target run it launches there
+  # needs that worktree, so the supervisor declines the occupancy lock instead of holding it.
+  worktree_lock: false
+  description: Run one pipeline under supervision, reporting a stall, a classified failure, the tokens spent and any residue.
+  keywords:
+    - supervise run
+    - stall
+    - diagnose failure
+    - spend preflight
+
+  inputs:
+    target:
+      type: text
+      label: "Target pipeline to supervise (id or <pack>:<id>)"
+      source: external
+      # An empty target is the deliberate "nothing to supervise" sentinel `preflight` refuses on.
+      default: ""
+
+    target_inputs:
+      type: text
+      label: "Inputs of the target pipeline (JSON object)"
+      source: external
+      default: "{}"
+
+    spend_ceiling:
+      type: text
+      label: "Spend ceiling in tokens (blank = none)"
+      source: external
+      default: ""
+
+    poll_interval_seconds:
+      type: text
+      label: "Polling interval in seconds (at most 30)"
+      source: external
+      default: "30"
+
+    dialog_threshold_seconds:
+      type: text
+      label: "Seconds a dialog may wait unanswered before it is a stall"
+      source: external
+      default: "300"
+
+    progress_threshold_seconds:
+      type: text
+      label: "Seconds a running node may emit no output before it is a stall"
+      source: external
+      default: "300"
+
+    override_files:
+      type: text
+      label: "Temporary install or pin override files to verify afterwards (comma or newline separated)"
+      source: external
+      default: ""
+
+    binding_profile:
+      type: text
+      label: "Binding profile of the target run (blank = the target's own)"
+      source: external
+      default: ""
+
+    session_credentials:
+      type: text
+      label: "Names of the credentials the session holds (comma or newline separated)"
+      source: external
+      default: ""
+
+    keep_dir:
+      type: text
+      label: "Directory outside the tracked tree for the failed copy of an overwritten artifact (blank = a temp directory)"
+      source: external
+      default: ""
+
+  nodes:
+    begin:
+      uuid: 6a450b6b-6ca8-450d-bc18-fc049ed542ba
+      type: start
+      run_lane: main
+
+    snapshot:
+      uuid: e06528c6-93d8-4243-96a0-65095d9eca59
+      type: script
+      label: "Record the pre-run state cleanup compares against"
+      script: "artalized:nodes/pipeline-supervisor/scripts/snapshot.py"
+      capabilities:
+        executables:
+          - git
+      input:
+        upstream_output: "${nodes.begin.output}"
+        override_files: "${pipeline.override_files}"
+      outputs:
+        snapshot: {type: string}
+
+    preflight:
+      uuid: a3340eda-dc05-4525-940c-0f89827a0b22
+      type: script
+      label: "Preview what the target run will spend and need"
+      script: "artalized:nodes/pipeline-supervisor/scripts/preflight.py"
+      capabilities:
+        network: true
+        executables:
+          - artalized
+        credentials:
+          - ARTALIZED_SERVER_URL
+      input:
+        upstream_output: "${nodes.snapshot.snapshot}"
+        target: "${pipeline.target}"
+        spend_ceiling: "${pipeline.spend_ceiling}"
+        binding_profile: "${pipeline.binding_profile}"
+        session_credentials: "${pipeline.session_credentials}"
+      outputs:
+        requires_authorization: {type: boolean}
+        ceiling_refused: {type: boolean}
+        spends_tokens: {type: boolean}
+        needs_credentials: {type: boolean}
+        missing_credentials: {type: string}
+        unmeasured_stages: {type: string}
+        table: {type: string}
+        table_text: {type: string}
+
+    authorize:
+      uuid: fb248d4e-7de6-40fc-b97e-cb83f7128636
+      type: review
+      label: "Authorize the spend and credentials the preflight listed"
+      # An unattended run never waits for, and never grants, an authorization.
+      non_interactive:
+        ends_run:
+          status: halted
+          message: "Supervision halted: the target needs an authorization and this run is non-interactive."
+      input:
+        subject:
+          from: "${nodes.preflight.table_text}"
+          when: "nodes.preflight.requires_authorization"
+
+    launch:
+      uuid: 8070d24d-9a6c-4e27-b0fd-a5612a946dde
+      type: script
+      label: "Start the target run"
+      script: "artalized:nodes/pipeline-supervisor/scripts/launch.py"
+      capabilities:
+        network: true
+        executables:
+          - artalized
+        credentials:
+          - ARTALIZED_SERVER_URL
+      input:
+        # Orders the launch after the authorization when there is one; it reads empty when the
+        # gate was skipped, and the preflight reference keeps the launch live in that case.
+        authorization: "${nodes.authorize.output}"
+        preflight: "${nodes.preflight.table_text}"
+        target: "${pipeline.target}"
+        target_inputs: "${pipeline.target_inputs}"
+        binding_profile: "${pipeline.binding_profile}"
+      outputs:
+        target_run_id: {type: string}
+
+    watch:
+      uuid: 92b579c5-ca8b-4dad-8180-cea80711077c
+      type: script
+      label: "Poll the target run until a stall or its terminal state"
+      script: "artalized:nodes/pipeline-supervisor/scripts/watch.py"
+      capabilities:
+        network: true
+        executables:
+          - artalized
+        credentials:
+          - ARTALIZED_SERVER_URL
+      input:
+        target_run_id: "${nodes.launch.target_run_id}"
+        poll_interval_seconds: "${pipeline.poll_interval_seconds}"
+        dialog_threshold_seconds: "${pipeline.dialog_threshold_seconds}"
+        progress_threshold_seconds: "${pipeline.progress_threshold_seconds}"
+      outputs:
+        outcome: {type: string}
+        stall: {type: string}
+        run_status: {type: string}
+
+    evidence:
+      uuid: 74ff6403-ebb7-41dd-80c1-03a8426a8413
+      type: script
+      label: "Gather the recorded evidence of the failed or stalled run"
+      script: "artalized:nodes/pipeline-supervisor/scripts/evidence.py"
+      capabilities:
+        network: true
+        executables:
+          - artalized
+        credentials:
+          - ARTALIZED_SERVER_URL
+      input:
+        target_run_id: "${nodes.launch.target_run_id}"
+        stall:
+          from: "${nodes.watch.stall}"
+          when: "nodes.watch.run_status != 'completed'"
+      outputs:
+        evidence: {type: string}
+        watchdog_pending: {type: boolean}
+
+    classify:
+      uuid: 18790bbe-3f9c-4214-a289-1eabb0fc6d1d
+      type: agent
+      contract: pipeline-supervisor-classify
+      label: "Classify the failure or stall from the recorded evidence"
+      model: sonnet
+      output_delivery: final_message
+      interpolate_inputs: true
+      input:
+        evidence: "${nodes.evidence.evidence}"
+        watchdog_pending: "${nodes.evidence.watchdog_pending}"
+
+    reproduce:
+      uuid: 1a5c179f-7cf3-4e36-96fa-b13aac0d96b1
+      type: script
+      label: "Run the zero-spend reproduction of a product defect once"
+      script: "artalized:nodes/pipeline-supervisor/scripts/reproduce.py"
+      capabilities:
+        network: true
+        executables:
+          - artalized
+        credentials:
+          - ARTALIZED_SERVER_URL
+      input:
+        verdict:
+          from: "${nodes.classify.output}"
+          when: "nodes.classify.classification == 'product'"
+        evidence: "${nodes.evidence.evidence}"
+        target: "${pipeline.target}"
+        target_inputs: "${pipeline.target_inputs}"
+      outputs:
+        classification: {type: string}
+        downgrade_reason: {type: string}
+        reproduction: {type: string}
+
+    cleanup:
+      uuid: c5aa4349-4438-4c14-bc30-6c4ed5f14404
+      type: script
+      label: "End the target run and report every residue"
+      script: "artalized:nodes/pipeline-supervisor/scripts/cleanup.py"
+      capabilities:
+        network: true
+        executables:
+          - artalized
+          - git
+        credentials:
+          - ARTALIZED_SERVER_URL
+      input:
+        target_run_id: "${nodes.launch.target_run_id}"
+        snapshot: "${nodes.snapshot.snapshot}"
+        override_files: "${pipeline.override_files}"
+        keep_dir: "${pipeline.keep_dir}"
+        # Orders the cleanup after the evidence, the classification and the reproduction when the
+        # run failed or stalled, so the live target run is not cancelled under them; each reads
+        # empty on the path that skipped it.
+        evidence: "${nodes.evidence.evidence}"
+        classification: "${nodes.classify.classification}"
+        reproduction: "${nodes.reproduce.classification}"
+      outputs:
+        clean: {type: boolean}
+        residue_report: {type: string}
+
+    usage:
+      uuid: d580ef21-19e9-4f31-88e4-b29ac647ee32
+      type: script
+      label: "Report per-node and total tokens from the run ledger"
+      script: "artalized:nodes/pipeline-supervisor/scripts/usage.py"
+      capabilities:
+        network: true
+        executables:
+          - artalized
+        credentials:
+          - ARTALIZED_SERVER_URL
+      input:
+        target_run_id: "${nodes.launch.target_run_id}"
+        cleanup: "${nodes.cleanup.residue_report}"
+      outputs:
+        usage_text: {type: string}
+        total_tokens: {type: number}
+        usage: {type: string}
+
+    report:
+      uuid: add62af5-b96d-4277-b830-2fcbde0f7af1
+      type: script
+      label: "Assemble the single supervision report"
+      script: "artalized:nodes/pipeline-supervisor/scripts/report.py"
+      result: true
+      input:
+        target: "${pipeline.target}"
+        target_run_id: "${nodes.launch.target_run_id}"
+        outcome: "${nodes.watch.outcome}"
+        run_status: "${nodes.watch.run_status}"
+        stall: "${nodes.watch.stall}"
+        verdict: "${nodes.classify.output}"
+        reproduced_classification: "${nodes.reproduce.classification}"
+        downgrade_reason: "${nodes.reproduce.downgrade_reason}"
+        reproduction: "${nodes.reproduce.reproduction}"
+        watchdog_pending: "${nodes.evidence.watchdog_pending}"
+        table_text: "${nodes.preflight.table_text}"
+        usage_text: "${nodes.usage.usage_text}"
+        total_tokens: "${nodes.usage.total_tokens}"
+        residue_report: "${nodes.cleanup.residue_report}"
+      outputs:
+        report: {type: string}

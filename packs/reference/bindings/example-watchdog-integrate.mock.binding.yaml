@@ -1,0 +1,10 @@
+# Mock binding for the reference `example-watchdog-integrate` pipeline (the integration stand-in `example-watchdog-integration` names).
+#
+# The pipeline has no agent or agent_router nodes (start and script only), so `resolve:` stays empty;
+# `ai_tool` is what a nested or recovery invocation under this profile would run.
+
+binding:
+  pipeline: example-watchdog-integrate
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

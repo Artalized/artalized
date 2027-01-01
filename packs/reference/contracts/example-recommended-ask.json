@@ -1,0 +1,14 @@
+{
+  "name": "example-recommended-ask",
+  "input": "target",
+  "output": {
+    "processed_output": {
+      "type": "string"
+    }
+  },
+  "description": "Interactive agent contract for the reference pack -- asks the human two questions via the human_input tool, the first with a recommended default, the second without, then echoes the last reply through write_output (REQ-CLI-037).",
+  "tools": [
+    "human_input",
+    "write_output"
+  ]
+}

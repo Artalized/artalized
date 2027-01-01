@@ -1,0 +1,49 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "classify=false": {
+      "expected_terminals": [
+        "report"
+      ],
+      "forced_node": "classify",
+      "forced_value": "false"
+    },
+    "classify=true": {
+      "expected_terminals": [
+        "report"
+      ],
+      "forced_node": "classify",
+      "forced_value": "true"
+    },
+    "preflight=false": {
+      "expected_terminals": [
+        "report"
+      ],
+      "forced_node": "preflight",
+      "forced_value": "false"
+    },
+    "preflight=true": {
+      "expected_terminals": [
+        "report"
+      ],
+      "forced_node": "preflight",
+      "forced_value": "true"
+    },
+    "watch=false": {
+      "expected_terminals": [
+        "report"
+      ],
+      "forced_node": "watch",
+      "forced_value": "false"
+    },
+    "watch=true": {
+      "expected_terminals": [
+        "report"
+      ],
+      "forced_node": "watch",
+      "forced_value": "true"
+    }
+  },
+  "pipeline": "pipeline-supervisor"
+}

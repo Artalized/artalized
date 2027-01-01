@@ -1,0 +1,14 @@
+{
+  "name": "example-greet",
+  "input": "text",
+  "output": {
+    "processed_output": {
+      "type": "string"
+    }
+  },
+  "description": "Interactive agent contract for the reference pack \u2014 asks the human a question via the human_input tool, then echoes their reply through write_output. Demonstrates the engine-shipped human_input dialogue (REQ-PIPELINE-048).",
+  "tools": [
+    "human_input",
+    "write_output"
+  ]
+}

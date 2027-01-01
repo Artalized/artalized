@@ -1,0 +1,54 @@
+# Reference pack example -- a repair pipeline that ends the recovery cycle with a final verdict
+# (REQ-PIPELINE-133).
+#
+# `deploy` runs the installed script `flaky-deploy.sh`, which always exits non-zero. The watchdog
+# allows two attempts (`max_attempts: 2`), but the bound repair pipeline
+# `example-watchdog-final-verdict-repair` returns the final verdict through its `repair_verdict`
+# output on its first attempt, so the engine starts no second attempt: exactly one repair attempt is
+# made and `deploy` fails terminally (the run fails and `announce` never runs). A repair pipeline
+# that returns no final verdict, or any other value, still receives every attempt up to the cap.
+# The verdict never recovers a node; it only ends the cycle.
+#
+# Topology:
+#
+#   [main] --> [deploy] --> [announce]
+#                 (fails; one repair attempt returns the final verdict; no re-run, no second attempt)
+
+pipeline:
+  id: example-watchdog-final-verdict
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: the watchdog ends a recovery cycle on a final repair verdict.'
+  keywords:
+    - reference
+    - example
+    - watchdog
+    - repair
+    - verdict
+  binding_profile: mock
+
+  watchdog:
+    pipeline: reference:example-watchdog-final-verdict-repair
+    max_attempts: 2
+
+  nodes:
+    main:
+      uuid: e1ee809a-380d-4da7-ae47-92a3f5128cb9
+      type: start
+      run_lane: main
+
+    deploy:
+      uuid: 80cde085-cc64-48e2-bd22-b812ce36d061
+      type: script
+      script: reference:scripts/flaky-deploy.sh
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    announce:
+      uuid: e6cb8bac-c699-41f4-a0ae-8cfa2b989bb3
+      type: script
+      script: echo "announce is never reached because deploy failed terminally"
+      input:
+        upstream_output: "${nodes.deploy.output}"

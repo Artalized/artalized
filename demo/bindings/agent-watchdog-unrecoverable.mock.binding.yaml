@@ -1,0 +1,13 @@
+# Mock binding for the demo `agent-watchdog-unrecoverable` pipeline.
+#
+# Selects the artalized-mock-agent executable for the Agent Watchdog's
+# synthetic recovery node, built at runtime from the pipeline-level
+# `watchdog:` block's bound `skill:` -- `mock:agent-watchdog-unrecoverable` --
+# whose scenario signals low confidence so the recovery cycle fails
+# deterministically without a real LLM.
+
+binding:
+  pipeline: agent-watchdog-unrecoverable
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

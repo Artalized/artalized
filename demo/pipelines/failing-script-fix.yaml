@@ -1,0 +1,52 @@
+# Demo pipeline -- a failed run is handed to the AI helper (REQ-PLATFORM-083).
+#
+# `deploy` fails because `demo/scripts/failing_script_fix_deploy.py` carries a typo in its target
+# name. The fix is one diff to that script. After the run fails, `artalized runs fix <run-id>`
+# hands it to the run-fix helper, which names the cause and proposes the diff; approving it
+# applies the change, and `artalized runs continue <run-id>` then reuses `prepare` and runs
+# `deploy` and `announce`.
+#
+# Topology:
+#
+#   [main] --> [prepare] --> [deploy] --> [announce]
+#                            (fails until the script's target typo is fixed)
+#
+# The pipeline has no agent node and declares no `binding_profile`, so it runs without an LLM;
+# the helper runs on its own scripted mock scenario in the demo.
+# See doc/demo.md, section `failing-script-fix`, for the walkthrough.
+
+pipeline:
+  id: failing-script-fix
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 74afa618-0cfc-48ef-ae9f-4c8eb3429e7a
+      type: start
+      run_lane: main
+
+    prepare:
+      uuid: 8a503af5-0a22-4f20-a9b8-1c2d639b7e08
+      type: script
+      script: echo "[failing-script-fix] prepare -- work already done, reused by a continuation"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    deploy:
+      uuid: 52e05bb4-cd69-47c2-83a0-e2c5cedd1f33
+      type: script
+      script: demo/scripts/failing_script_fix_deploy.py
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.prepare.output}"
+
+    announce:
+      uuid: c1d7f0a2-5b3e-4e8a-9a64-7f2b0e1d9c35
+      type: script
+      script: echo "[failing-script-fix] announce -- runs only once deploy succeeded"
+      input:
+        upstream_output: "${nodes.deploy.output}"

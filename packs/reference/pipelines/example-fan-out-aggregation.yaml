@@ -1,0 +1,72 @@
+# Reference pack example — fan-out per-branch scope + explicit aggregation in isolation.
+#
+# Demonstrates the two fan-out fields added on top of the static fan-out
+# primitive: the `outputs:` aggregation block and the optional `as:` named
+# iteration scope.
+#
+#   - `outputs:` maps an aggregated name to a `"${nodes.<inner>.<key>}[]"`
+#     expression. The `[]` suffix means "collect this inner-node output across
+#     all branches into a list, preserving branch order". The engine writes the
+#     collected list to `nodes.<fanout>.output.<name>`.
+#   - `as: iteration` introduces a named iteration scope so `${iteration.value}`
+#     is an explicit alias for this fan-out's current item; `${item.value}`
+#     always refers to the innermost fan-out's iteration. The alias is what lets
+#     nested fan-outs disambiguate their iteration variables.
+#   - The interior `label` node runs once per branch in an isolated subscope.
+#     `emit` sits outside the fan-out and reads the aggregated output via the
+#     parent-side reference `${nodes.regions.labels}`. A direct reference to the
+#     inner `label` node from outside the fan-out is rejected at startup.
+
+pipeline:
+  id: example-fan-out-aggregation
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: fan-out per-branch scope with explicit aggregation.'
+  keywords:
+    - reference
+    - example
+    - fan-out
+    - aggregation
+
+  nodes:
+    begin:
+      uuid: 3a1f5c8e-7b24-4d90-9c6a-1e0b8d3f5a72
+      type: start
+      run_lane: main
+
+    regions:
+      uuid: 5c2e7a04-9d18-4b63-8f21-6a0c4e7b9d35
+      type: fan-out
+      items:
+        - alpha
+        - beta
+      as: iteration
+      outputs:
+        labels: "${nodes.label.output}[]"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    label:
+      uuid: 7e4b9c26-1a53-4f08-b7d9-2c6f0a8e4b17
+      type: script
+      script: |
+        python3 -c 'import sys, json; d = json.load(sys.stdin); print("labelled:" + d.get("branch", "?"))'
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.regions.output}"
+        branch: "${iteration.value}"
+
+    sync:
+      uuid: 9a6d1f38-4c72-4e15-9b80-3d7e2a5c8f41
+      type: merge
+      input:
+        upstream_output: "${nodes.label.output}"
+
+    emit:
+      uuid: b8c3e5a1-6f94-4d27-8a13-5e0b7c9d2f68
+      type: script
+      script: echo "[example-fan-out-aggregation] consumed aggregated labels"
+      input:
+        upstream_output: "${nodes.sync.output}"
+        labels: "${nodes.regions.labels}"

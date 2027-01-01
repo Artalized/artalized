@@ -1,0 +1,14 @@
+{
+  "name": "review",
+  "input": "analysis_report",
+  "output": {
+    "review_decision": {
+      "type": "string"
+    }
+  },
+  "description": "Reviews an analysis report and produces a decision document.",
+  "tools": [
+    "write_draft",
+    "write_output"
+  ]
+}

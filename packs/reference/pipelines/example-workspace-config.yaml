@@ -1,0 +1,64 @@
+# Reference pack example -- a pipeline config setting resolved from a workspace file the
+# project owns, in isolation (REQ-PIPELINE-141).
+#
+# The pack's `manifest.json` declares `config_sources`: the workspace file
+# `.artalized/reference/config.json` and, for the setting `report_style`, the dotted key
+# `report.style` with the allowed values `brief` and `detailed`. At run start the server
+# resolves `report_style` once for the whole run tree, in the order workspace value, then the
+# `brief` default in the sibling `example-workspace-config.config.json`, and records the value
+# and its origin (`workspace` or `default`) on the run. `${config.report_style}` and the
+# `when:` gate below both follow that value, so one installed pack serves projects whose
+# configuration differs and an edit to the file needs no regeneration.
+#
+# The manifest also declares a conditional personal file, `.artalized/reference/user-config.json`,
+# that is read only when `footprint` (taken from `config.json` alone, `local` when absent) is not
+# `shared`; the run records which files were included or excluded and why. That file also declares
+# `locations`, chosen by the `location_selector` on `footprint`: under `none` it is read from the
+# workspace or, second, from the companion directory a scripted `find` command prints.
+#
+# A per-run `config` override of `report_style` is refused, because the pack's own scripts would
+# read the workspace file and disagree with the override.
+#
+# Topology:
+#
+#   [start:begin] --> [show] --> [detail]
+#
+# Behaviour:
+#   1. [begin]   -- manual trigger entry point
+#   2. [show]    -- echoes the resolved style
+#   3. [detail]  -- gated on `config.report_style == 'detailed'`; skipped under the default
+
+pipeline:
+  id: example-workspace-config
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a config setting resolved from a workspace file.'
+  keywords:
+    - reference
+    - example
+    - config
+    - workspace
+
+  nodes:
+    begin:
+      uuid: c6058dd0-0a8b-43d6-b603-0ee861a501bc
+      type: start
+      run_lane: main
+
+    show:
+      uuid: 9c099b2c-8607-4872-955f-548b8d030d63
+      type: script
+      script: 'echo "[example-workspace-config] resolved report_style: $(cat)"'
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+        report_style: "${config.report_style}"
+
+    detail:
+      uuid: 4eee9665-920e-4c3e-990e-c1617cb5cbd1
+      type: script
+      when: config.report_style == 'detailed'
+      script: echo "[example-workspace-config] detailed report stage -- runs only when the workspace asks for it"
+      input:
+        upstream_output: "${nodes.show.output}"

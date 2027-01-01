@@ -1,0 +1,21 @@
+{
+  "name": "e2e-commit-message",
+  "input": {
+    "diff": {
+      "type": "string"
+    },
+    "wording": {
+      "type": "string",
+      "required": false
+    }
+  },
+  "output": {
+    "message": {
+      "type": "string"
+    }
+  },
+  "description": "Writes one Conventional Commits message for a staged diff, using optional free-text wording as the primary basis when it is not empty.",
+  "tools": [
+    "write_output"
+  ]
+}

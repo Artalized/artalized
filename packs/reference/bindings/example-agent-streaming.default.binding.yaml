@@ -1,0 +1,16 @@
+# Production wiring for the example `example-agent-streaming` pipeline.
+#
+# Maps the agent node's `example-stream-reason` contract to a real workflow
+# under `acme:<name>` and selects the `claude` tool with `streaming: true`
+# so a target deployment invokes the tool with the streaming output format and
+# surfaces incremental reasoning/tool-call output live in the run monitor. The
+# real workflow file is not shipped by the reference pack; the demo drives the
+# pipeline via the `mock` profile.
+
+binding:
+  pipeline: example-agent-streaming
+  profile: default
+  ai_tool: claude
+  streaming: true
+  resolve:
+    example-stream-reason: acme:example-stream-reason

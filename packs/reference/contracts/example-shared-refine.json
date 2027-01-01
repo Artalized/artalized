@@ -1,0 +1,13 @@
+{
+  "name": "example-shared-refine",
+  "input": "text",
+  "output": {
+    "refined_output": {
+      "type": "string"
+    }
+  },
+  "description": "Minimal agent contract for the reference pack — the second node of a shared-session chain (see example-shared-session). Resumes the describe node's own session (context: shared) rather than starting fresh, so it can read that node's prior reasoning with nothing re-stated in additional_context.",
+  "tools": [
+    "write_output"
+  ]
+}

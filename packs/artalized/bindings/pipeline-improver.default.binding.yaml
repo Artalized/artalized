@@ -1,0 +1,14 @@
+# Production wiring for the `pipeline-improver` pipeline's two agent contracts
+# (REQ-PLATFORM-052). Maps `improver-propose` and `improver-simulated-user` to their
+# co-located node bundles under `packs/artalized/nodes/`, and selects `claude` as the
+# real ai_tool -- everything else in the pipeline (measuring, deciding, applying) is
+# deterministic script logic; only these two reasoning steps run an actual LLM.
+
+binding:
+  pipeline: pipeline-improver
+  profile: default
+  ai_tool: claude
+  resolve:
+    improver-propose: artalized:improver-propose
+    improver-simulated-user: artalized:improver-simulated-user
+    improver-evaluate: artalized:improver-evaluate

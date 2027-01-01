@@ -1,0 +1,13 @@
+# Mock wiring for the example `example-shared-session` pipeline.
+#
+# Maps both agent nodes' contracts to their scripted mock workflows under
+# `mock-workflows/` and selects the `artalized-mock-agent` executable. Used
+# for deterministic demo and CI runs that do not require a real LLM.
+
+binding:
+  pipeline: example-shared-session
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-shared-describe: mock:example-shared-describe
+    example-shared-refine: mock:example-shared-refine

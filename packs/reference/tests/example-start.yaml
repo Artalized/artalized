@@ -1,0 +1,21 @@
+# E2E scenario for the reference `start` construct (example-start).
+#
+# Defining construct: the manual-trigger entry point. A single `start` node with
+# no downstream is the smallest valid pipeline; it completes immediately and the
+# run reaches terminal completion through the server.
+name: Reference — start node
+description: >
+  Triggers example-start (a lone start node) and asserts the start node and the
+  overall run both reach completed.
+pipeline: reference:pipelines/example-start.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: begin
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

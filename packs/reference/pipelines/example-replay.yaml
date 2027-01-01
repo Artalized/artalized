@@ -1,0 +1,70 @@
+# Reference pack example -- the node `side_effects` field and node replay in isolation
+# (REQ-PIPELINE-108).
+#
+# Demonstrates what a recorded node execution needs in order to be replayed. Each node
+# declares `side_effects:`, which tells a replay what it may touch: `none` replays in
+# place, `workspace` in a throwaway worktree, and `external` never replays live. A
+# replay re-runs one recorded execution with its recorded inputs against the installed
+# definition (side A) and against the same definition with an optional patch (side B),
+# in an isolated replay run, and stores the comparison.
+#
+# Topology:
+#
+#   [start:begin] --> [draft] --> [tally]
+#
+#   1. [begin] -- manual trigger entry point
+#   2. [draft] -- an agent node with `side_effects: none` and an inline `prompt:`, the
+#                 field a prompt patch replaces. It is a sampled node: a replay runs it
+#                 N times per side and stores the per-side distribution.
+#   3. [tally] -- a script node with `side_effects: none`. It is deterministic, so a
+#                 replay runs it once per side and stores the output diff instead.
+#
+# Replay it with `demo/scripts/replay_demo.py`, `artalized replay <node_run_id>` or the
+# node history screen. The mock agent echoes an inline prompt verbatim ahead of a fixed
+# body, so a patched side differs from the original only by the echoed prompt text and a
+# replay of this pipeline shows the mechanics (N samples per side, a stored comparison,
+# the before/after view), not an improvement.
+#
+# Authoring choices follow doc/pipeline-authoring.md: the cheapest node type per step
+# (a `script` for the deterministic tally, an `agent` only for the drafting), `context:
+# fresh` because no later node builds on the draft's session, `model: sonnet` for
+# authoring work, no fan-out because there are no independent items, and no `when:` gate
+# because both nodes always run. `binding_profile: mock` keeps out-of-the-box runs on the
+# scripted mock workflow (no real LLM required).
+
+pipeline:
+  id: example-replay
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: node side effects and node replay.'
+  keywords:
+    - reference
+    - example
+    - replay
+    - side effects
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 9cb941a9-b6b8-4058-b4d4-2ef82920d16e
+      type: start
+      run_lane: main
+
+    draft:
+      uuid: 34ec0c92-ac27-49e8-905b-f0c9ca668a8d
+      type: agent
+      contract: example-replay-draft
+      prompt: "Draft a one-paragraph summary of the request."
+      model: sonnet
+      context: fresh
+      side_effects: none
+      input:
+        text: "${nodes.begin.output}"
+
+    tally:
+      uuid: 133f2c12-76cc-4485-85c8-54ef414b1b78
+      type: script
+      script: reference:scripts/example_replay_tally.py
+      side_effects: none
+      input:
+        draft: "${nodes.draft.output}"

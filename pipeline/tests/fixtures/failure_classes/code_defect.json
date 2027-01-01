@@ -1,0 +1,7 @@
+{
+  "fixture": {
+    "source": "script node traceback, exit 1"
+  },
+  "failure_reason": "Traceback (most recent call last):\n  File \"deploy.py\", line 12, in <module>\n    total = items['count'] + 1\nKeyError: 'count'",
+  "expected_class": "code_or_definition"
+}

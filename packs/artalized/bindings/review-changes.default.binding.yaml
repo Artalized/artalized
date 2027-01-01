@@ -1,0 +1,9 @@
+# Production wiring for `review-changes`, the pipeline a new user runs first. It maps the contract
+# to its node bundle, packs/artalized/nodes/review-changes/, and runs the review on Claude Code.
+
+binding:
+  pipeline: review-changes
+  profile: default
+  ai_tool: claude
+  resolve:
+    review-changes: artalized:review-changes

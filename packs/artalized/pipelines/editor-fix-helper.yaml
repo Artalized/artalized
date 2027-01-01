@@ -1,0 +1,163 @@
+# Artalized native pack -- the Editor Fix Helper (REQ-UI-104).
+#
+# Takes one error the pipeline editor surfaced (a save-time schema error, a
+# malformed mapping.json, an invalid edge target, or a read-only pack edit)
+# plus the affected file and proposes a fix as a reviewable diff. Nothing is
+# written until the human approves at the review gate.
+#
+# Topology:
+#
+#   [begin] -> [stage] -> [propose:agent] -> [render] -> [gate:review] -> [apply]
+#
+# [stage] validates and reads; it never writes. It refuses unknown error
+# classes, empty/absolute/`..`/symlink-escaping targets, anything under the
+# read-only pack locations, and a read_only_pack fix that does not target the
+# editable copy under `.artalized/pipelines/`.
+#
+# [propose] is the only LLM step. It reports a replace_text/set/delete edit
+# list or full file text.
+#
+# [render] builds the proposed content and a unified diff, and emits it as one
+# JSON `proposal` channel. When the gate is rejected with the JSON
+# `{"edited_content": "<text>"}` (the review loop-back delivers feedback via
+# $ARTALIZED_ADDITIONAL_CONTEXT), it adopts the reviewer's text verbatim and
+# the gate re-opens on it. render never writes.
+#
+# [gate] approves or rejects. The client implements reject and abandon as
+# `runs.cancel`, so [apply] never runs and the workspace stays byte-identical.
+#
+# [apply] is the only writing step: it refuses when the target changed since
+# the proposal (sha256 guard), writes atomically, and reports -- never raises
+# on -- a post-apply re-validation of pipeline YAML. The editor's own re-check
+# is authoritative.
+#
+# `user_invocable: false` marks this as started from an error banner, not the
+# launcher; `list_pipelines` still surfaces it (the flag is a declarative
+# UI-side filter), so the client finds it that way. `binding_profile` is left
+# unset so the default (real) profile applies; tests use `--binding-profile mock`.
+
+pipeline:
+  id: editor-fix-helper
+  pack: artalized/artalized
+  user_invocable: false
+
+  # error_class and target_path declare no default, so the server refuses a
+  # trigger that omits either before any node runs (Fail Fast at Startup);
+  # stage still refuses an unknown class or an unsafe path as defence in depth.
+  inputs:
+    error_class:
+      type: text
+      label: "Error class"
+      source: external
+
+    error_message:
+      type: text
+      label: "Error message"
+      source: external
+      default: ""
+
+    target_path:
+      type: text
+      label: "Workspace-relative file to fix"
+      source: external
+
+    document:
+      type: text
+      label: "Content to fix (blank = read target_path from disk)"
+      source: external
+      default: ""
+
+    field_hint:
+      type: text
+      label: "Affected node id or finding path"
+      source: external
+      default: ""
+
+  nodes:
+    begin:
+      uuid: 5b0c3f4e-8a21-4d6e-9f17-2c6a1d0e7b31
+      type: start
+      run_lane: main
+
+    stage:
+      uuid: c7e2a914-3d58-4b0a-a6f3-91e4d5b82c70
+      type: script
+      label: "Validate the request and read the target"
+      script: "artalized:nodes/editor-fix-helper/scripts/fix_helper_pipeline.py"
+      input:
+        step: "stage"
+        upstream_output: "${nodes.begin.output}"
+        error_class: "${pipeline.error_class}"
+        error_message: "${pipeline.error_message}"
+        target_path: "${pipeline.target_path}"
+        document: "${pipeline.document}"
+      outputs:
+        target_path: {type: string}
+        base_text: {type: string, required: false}
+        base_sha256: {type: string}
+        document: {type: string, required: false}
+        error_class: {type: string}
+        error_message: {type: string, required: false}
+
+    propose:
+      uuid: 0e9d6b27-f4a3-4c15-8e72-b3a05c1d9f48
+      type: agent
+      contract: fix-helper-propose
+      label: "Propose a fix"
+      # Agent nodes get no upstream-output injection, so the error text travels
+      # as additional context; the scripted mock profile keys its branches on it.
+      additional_context: >-
+        Propose a fix for this editor error. Class: ${nodes.stage.error_class}.
+        File: ${nodes.stage.target_path}. Error: ${nodes.stage.error_message}
+      input:
+        error_class: "${nodes.stage.error_class}"
+        error_message: "${nodes.stage.error_message}"
+        target_path: "${nodes.stage.target_path}"
+        document: "${nodes.stage.document}"
+        field_hint: "${pipeline.field_hint}"
+
+    render:
+      uuid: a41f8c03-6b92-4e7d-b5a0-d73e29c64f15
+      type: script
+      label: "Build the proposed content and diff"
+      script: "artalized:nodes/editor-fix-helper/scripts/fix_helper_pipeline.py"
+      input:
+        step: "render"
+        target_path: "${nodes.stage.target_path}"
+        base_text: "${nodes.stage.base_text}"
+        base_sha256: "${nodes.stage.base_sha256}"
+        document: "${nodes.stage.document}"
+        error_class: "${nodes.stage.error_class}"
+        error_message: "${nodes.stage.error_message}"
+        summary: "${nodes.propose.summary}"
+        field: "${nodes.propose.field}"
+        rationale: "${nodes.propose.rationale}"
+        proposed_content: "${nodes.propose.proposed_content}"
+        edit: "${nodes.propose.edit}"
+      outputs:
+        proposal: {type: string}
+
+    gate:
+      uuid: 7d3b5e81-2c94-4f06-a8d1-e60b49a37c52
+      type: review
+      label: "Review the proposed fix"
+      input:
+        subject: "${nodes.render.proposal}"
+
+    apply:
+      uuid: f2a6c840-9e17-4b3d-8c05-5a1d7e936b24
+      type: script
+      label: "Write the approved fix"
+      script: "artalized:nodes/editor-fix-helper/scripts/fix_helper_pipeline.py"
+      # The same grant improver's `apply` uses: post-apply re-validation shells
+      # out to `artalized-engine review`. Nothing else is granted.
+      capabilities:
+        executables:
+          - artalized-engine
+      input:
+        step: "apply"
+        upstream_output: "${nodes.gate.output}"
+      outputs:
+        applied: {type: string}
+        file: {type: string}
+        revalidation: {type: string, required: false}

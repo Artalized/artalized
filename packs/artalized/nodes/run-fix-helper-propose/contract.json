@@ -1,0 +1,62 @@
+{
+  "name": "run-fix-helper-propose",
+  "input": {
+    "failure_context": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "label": {
+      "type": "string",
+      "description": "fix_proposed when exactly one remedy is proposed, explanation_only when no safe automatic fix exists."
+    },
+    "cause": {
+      "type": "string"
+    },
+    "remedy_kind": {
+      "type": "string",
+      "description": "diff, inputs or grant for fix_proposed; none for explanation_only."
+    },
+    "summary": {
+      "type": "string",
+      "required": false
+    },
+    "target": {
+      "type": "string",
+      "required": false,
+      "description": "For a diff remedy: pipeline or script."
+    },
+    "edit": {
+      "type": "list",
+      "items": {
+        "type": "object"
+      },
+      "required": false,
+      "description": "Ordered list of edit operation objects (replace_text, set or delete), written as a native list, never as JSON text inside a string."
+    },
+    "proposed_content": {
+      "type": "string",
+      "required": false
+    },
+    "corrected_inputs": {
+      "type": "object",
+      "required": false,
+      "description": "For an inputs remedy: the corrected input values, by input name."
+    },
+    "capability": {
+      "type": "string",
+      "required": false,
+      "description": "For a grant remedy: the sandbox capability to grant."
+    },
+    "pack": {
+      "type": "string",
+      "required": false,
+      "description": "For a grant remedy: the pack the capability is granted to."
+    }
+  },
+  "description": "Run fix helper propose agent (REQ-PLATFORM-083): given the failure context of one failed node (its incidents, captured output, exit code, the run's inputs, the pipeline YAML and the node's script), explains the cause in plain language and proposes at most one remedy: a diff against the pipeline YAML or the node's script, corrected input values, or a pack sandbox capability to grant. Writes nothing itself; when no safe automatic fix exists it reports explanation_only.",
+  "tools": [
+    "read_input",
+    "write_output"
+  ]
+}

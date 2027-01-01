@@ -1,0 +1,11 @@
+{
+  "fail_under": 91,
+  "measured_baseline": 92.08,
+  "measured_on": "9efa92cbf (REQ-CI-007 branch, plus the mock lint repair), 2026-12-23",
+  "components": [
+    "pipeline",
+    "server",
+    "cli",
+    "mock"
+  ]
+}

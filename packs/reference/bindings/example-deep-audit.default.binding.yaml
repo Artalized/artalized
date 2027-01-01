@@ -1,0 +1,10 @@
+# Default binding for the reference `example-deep-audit` pipeline.
+#
+# Maps the agent contract to its production workflow under acme:<name> (not shipped by the reference pack; the demo drives the pipeline via the mock profile).
+
+binding:
+  pipeline: example-deep-audit
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-final-message-summary: acme:example-final-message-summary

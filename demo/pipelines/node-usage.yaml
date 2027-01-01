@@ -1,0 +1,85 @@
+# Demo pipeline — per-node token usage, reported cost and served model
+# (REQ-PIPELINE-076).
+#
+# Topology:
+#
+#   begin --> narrate (agent, larger prompt) --> analyse (agent, smaller
+#             prompt) --> record (script, reports no usage)
+#
+# `narrate` and `analyse` are both real agent invocations under the `default`
+# binding profile -- unlike most demo pipelines, this one does NOT default to
+# `binding_profile: mock`. The engine only captures token usage from a real
+# tool -- live from its stream-json `result`/`assistant` events under the
+# streaming binding this pipeline uses, or once at completion from its
+# `--output-format json` envelope under a non-streaming one
+# (pipeline/artalized_pipeline/runner.py); the scripted
+# `artalized-mock-agent` never emits a `usage` block,
+# so a mock run of this pipeline would show every node as "not reported" and
+# could not demonstrate the feature this pipeline exists to demonstrate. A
+# `.mock.binding.yaml` is still shipped alongside the default one (matching
+# every other demo agent pipeline's convention, and giving the mock-only
+# absent-vs-zero case for free), but running it under `default` is what shows
+# genuine, visibly different per-node figures.
+#
+# `narrate`'s prompt is deliberately longer than `analyse`'s so the two
+# agent nodes report visibly different token counts -- one clearly the more
+# expensive node in the run monitor's per-node caption and Usage detail
+# section. `record` is a deterministic script node (demo/scripts/build.py):
+# it never reports usage under ANY binding profile, giving the run a node
+# that is genuinely done yet has nothing to report -- the "not reported",
+# never "0", half of AC-005 -- alongside two nodes that do report real
+# figures.
+#
+# This pipeline is part of the demo project (artalized/demo). It is copied
+# into the demo workspace by demo/setup.sh and registered by demo/register.sh
+# alongside the other demo pipelines. It declares no `inputs:`, so
+# `artalized run node-usage` (and demo/scripts/trigger_and_watch.py) can trigger it
+# with no input, per this repo's no-input-pipeline convention for a demo
+# trigger target.
+
+pipeline:
+  id: node-usage
+  pack: artalized/demo
+  binding_profile: default
+  auto_start: false
+
+  nodes:
+    begin:
+      uuid: 5a2f6e3b-9d17-4a4c-8b2e-3f6c9e4a7d21
+      type: start
+      run_lane: main
+
+    narrate:
+      uuid: c1a4e5f6-2b3d-4c8e-9f01-6a5b3c7d8e12
+      type: agent
+      contract: narrate
+      label: "Narrate (larger)"
+      additional_context: >
+        Narrate, in detail, the reasoning behind a hypothetical decision to
+        migrate a production service from a monolithic deployment to a set of
+        independently deployable components. Cover the technical drivers, the
+        organisational drivers, the risks of the migration itself, and the
+        risks of not migrating. Write several paragraphs -- this narration is
+        deliberately long and detailed, not a one-line summary.
+      input:
+        text: "${nodes.begin.output}"
+
+    analyse:
+      uuid: d2b5f607-3c4e-4d9f-a012-7b6c4d8e9f23
+      type: agent
+      contract: analyse
+      label: "Analyse (smaller)"
+      additional_context: "Summarise the narration in one short sentence."
+      input:
+        text: "${nodes.narrate.output}"
+
+    record:
+      uuid: e3c60718-4d5f-4eaa-b123-8c7d5e9fa034
+      type: script
+      # Declared run result: the run's final printed block comes from this
+      # terminal script node.
+      result: true
+      label: "Record (no usage reported)"
+      script: demo/scripts/build.py
+      input:
+        upstream_output: "${nodes.analyse.output}"

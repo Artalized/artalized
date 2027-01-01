@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "exit-code-routes-and-returns-typed-values": {
+      "mode": "snapshot-only",
+      "description": "The verify script exits 3 and returns typed outputs: the needs_work consumer runs and reads both typed values.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {
+              "message": "seed",
+              "files": {
+                "README.md": "reference exercise\n"
+              }
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "type": "run_status",
+          "equals": "completed"
+        },
+        {
+          "type": "node_output_contains",
+          "node": "on_needs_work",
+          "text": "needs work -- 2 -- two checks need work"
+        }
+      ]
+    }
+  }
+}

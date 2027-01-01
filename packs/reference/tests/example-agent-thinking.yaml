@@ -1,0 +1,34 @@
+# E2E scenario for the reference extended-thinking runtime mode
+# (example-agent-thinking).
+#
+# Defining construct: the per-binding `thinking_budget_tokens` flag. Under the
+# `mock` binding profile (streaming: true, thinking_budget_tokens: 8000) the
+# `example-thinking-reason` contract resolves to its scripted mock workflow,
+# whose stdout includes `[thinking] `-marked reasoning lines. The streaming path
+# splits those into ordered incremental output chunks that the engine emits live
+# and persists for replay — the `[thinking] ` chunks reproduce, on the wire,
+# exactly what the real stream-json path emits for a `thinking` block, so the run
+# monitor renders a distinct reasoning segment. The agent node's final structured
+# output is the last stdout line, unchanged by streaming. Asserts the agent node
+# completes with the streamed final marker and the run completes — no live LLM.
+name: Reference — extended-thinking agent output (per-binding thinking mode)
+description: >
+  Triggers example-agent-thinking under the mock profile (streaming +
+  thinking_budget_tokens enabled) and asserts the agent node completes with the
+  mock workflow's streamed final output, and the run completes.
+pipeline: reference:pipelines/example-agent-thinking.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: reason
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: reason
+      contains: "Reasoned through the request in the example agent."
+
+  - wait_run_state:
+      state: completed

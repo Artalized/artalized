@@ -1,0 +1,14 @@
+# Real wiring for the example `example-isolated-context` pipeline: the
+# declared `mcp_servers` and `instruction_files` are resolved against the
+# workspace at startup and loaded into real `claude` sessions. Startup refuses
+# the pipeline until the workspace configures a `reference-tools` MCP server
+# (in `.mcp.json` or `~/.claude.json`) and holds a `CLAUDE.md` and at least one
+# `.claude/rules/*.md` file -- that refusal is itself the startup check this
+# pipeline demonstrates.
+
+binding:
+  pipeline: example-isolated-context
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-analyse: acme:example-analyse

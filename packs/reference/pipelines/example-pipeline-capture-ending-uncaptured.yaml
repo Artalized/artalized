@@ -1,0 +1,41 @@
+# Reference pack example -- the same call as `example-pipeline-capture-ending`, with no
+# `capture_ending:` (REQ-PIPELINE-135).
+#
+# The callee's `halted` ending is not captured, so it ends this run too: the run settles
+# `incomplete` with the callee's message. Nothing after [call] could run, so the pipeline
+# has no node after it; the capturing caller shows the node that continues.
+#
+# Topology:
+#
+#   [start:begin] --> [call: example-pipeline-capture-ending-callee]
+#
+# Behaviour (deterministic, no model call):
+#   1. [call] -- the callee ends `halted`; the ending ends this run as well.
+#
+# Nodes used:
+#   start, pipeline
+
+pipeline:
+  id: example-pipeline-capture-ending-uncaptured
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a callee ending that is not captured ends the caller.'
+  keywords:
+    - reference
+    - example
+    - capture ending
+    - nested pipeline
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 15556c9b-1e6d-491b-9a29-61efb6fad716
+      type: start
+      run_lane: main
+
+    call:
+      uuid: 914abfe5-41fb-448d-93ae-75a40c0a079d
+      type: pipeline
+      pipeline: reference:example-pipeline-capture-ending-callee
+      input:
+        upstream_output: "${nodes.begin.output}"

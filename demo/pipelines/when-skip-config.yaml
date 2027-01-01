@@ -1,0 +1,77 @@
+# Demo pipeline — declarative `when` gate resolved against the pipeline's own
+# config scope (REQ-PIPELINE-055), the config-scope counterpart to
+# `when-skip.yaml` (REQ-EXTENSION-034).
+#
+# End-to-end scenario for the config-scope source: a node's `when:` expression
+# uses the same `config.<key>` grammar as `when-skip.yaml`, but the key here is
+# a setting this pipeline ships itself in the sibling
+# `when-skip-config.config.json` file, distinct from the workspace's
+# `.artalized/config.json` that `when-skip.yaml`'s gate reads. A falsy gate
+# marks the node — and every transitive downstream descendant — as `skipped`;
+# edges are not re-routed.
+#
+# Topology:
+#
+#   [main] ──► [build] ──┬──► [preview_publish (when gate)] ──► [announce]
+#                        └──► [summary]
+#
+# Behaviour (with this pipeline's own shipped default,
+# `enable_preview_stage: false`):
+#   1. [main]             — manual trigger entry point
+#   2. [build]            — no gate, always runs
+#   3. [preview_publish]  — gated on `config.enable_preview_stage == true`; the
+#                           pipeline's own config default is false, so this
+#                           node is skipped
+#   4. [announce]         — downstream of [preview_publish]; pruned along with
+#                           it
+#   5. [summary]          — on the ungated branch off [build]; always runs,
+#                           proving only the gated subgraph is pruned
+#
+# Flip `enable_preview_stage` to `true` in
+# `when-skip-config.config.json`, or override it per trigger via the
+# pipeline's config scope, and both [preview_publish] and [announce] run — no
+# change to `.artalized/config.json` is needed or read.
+
+pipeline:
+  id: when-skip-config
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 9d3e5f71-4a2b-4c6d-8e1f-2a3b4c5d6e7f
+      type: start
+      run_lane: main
+
+    build:
+      uuid: a4e6f082-5b3c-4d7e-9f2a-3b4c5d6e7f80
+      type: script
+      script: echo "[when-skip-config] build — always runs"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    preview_publish:
+      uuid: b5f70193-6c4d-4e8f-a03b-4c5d6e7f8091
+      type: script
+      when: config.enable_preview_stage == true
+      script: demo/scripts/publish_preview.py
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.build.output}"
+
+    announce:
+      uuid: c60812a4-7d5e-4f90-b14c-5d6e7f8091a2
+      type: script
+      script: echo "[when-skip-config] announce — downstream of preview_publish, pruned with it"
+      input:
+        upstream_output: "${nodes.preview_publish.output}"
+
+    summary:
+      uuid: d71923b5-8e6f-4001-c25d-6e7f8091a2b3
+      type: script
+      script: echo "[when-skip-config] summary — ungated branch off build, always runs"
+      input:
+        upstream_output: "${nodes.build.output}"

@@ -1,0 +1,16 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [
+    "audit_fan_out"
+  ],
+  "paths": {
+    "default": {
+      "expected_terminals": [
+        "sync"
+      ],
+      "forced_node": "",
+      "forced_value": ""
+    }
+  },
+  "pipeline": "run-auditor"
+}

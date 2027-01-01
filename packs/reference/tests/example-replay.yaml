@@ -1,0 +1,30 @@
+# E2E scenario for the reference replay construct (example-replay, REQ-PIPELINE-108).
+#
+# Defining construct: the node `side_effects` field. Both nodes declare
+# `side_effects: none`, which makes their recorded executions replayable in place. Under
+# the `mock` binding profile the `example-replay-draft` contract resolves to its scripted
+# mock workflow, so this scenario runs without a live LLM. It asserts the two nodes a
+# replay targets (the sampled agent and the deterministic script) both complete, and the
+# run completes. The replay itself is exercised by demo/scripts/replay_demo.py and the
+# replay tests of the server and CLI.
+name: Reference -- replayable nodes (side_effects)
+description: >
+  Triggers example-replay under the mock profile and asserts the draft and tally nodes
+  complete, so each has a recorded execution a replay can start from, and the run completes.
+pipeline: reference:pipelines/example-replay.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: draft
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: tally
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

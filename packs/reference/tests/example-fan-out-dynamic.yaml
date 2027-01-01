@@ -1,0 +1,29 @@
+# E2E scenario for the reference dynamic `fan-out` + `merge` construct
+# (example-fan-out-dynamic).
+#
+# Defining construct: dynamic fan-out resolves its branch count at runtime from
+# the upstream producer's newline-delimited stdout (alpha, beta), then the merge
+# gates until every spawned branch reaches a terminal state. The fan-out node
+# emits no node-run state; asserting the producer completes (so items resolve) and
+# the merge completes is the assertable signal (AC-002).
+name: Reference — dynamic fan-out + merge
+description: >
+  Triggers example-fan-out-dynamic and asserts the producer completes, the merge
+  node completes (gating on the runtime-resolved branches), and the run completes.
+pipeline: reference:pipelines/example-fan-out-dynamic.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: producer
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: sync
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

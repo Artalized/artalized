@@ -1,0 +1,6 @@
+{
+  "name": "artalized",
+  "description": "A review of your latest change, and the platform's own helper pipelines: the pipeline generator and optimizer, the editor fix helper, run auditing, supervision, chat and monitoring.",
+  "version": "0.1.0",
+  "supported_artalized_version": ">=0.1.0, <0.2.0"
+}

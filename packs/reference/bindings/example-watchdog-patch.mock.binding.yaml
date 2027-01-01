@@ -1,0 +1,10 @@
+# Mock binding for the reference `example-watchdog-patch` pipeline (the repair pipeline `example-watchdog-repair` binds).
+#
+# The pipeline has no agent or agent_router nodes (start and script only), so `resolve:` stays empty;
+# `ai_tool` is what a nested or recovery invocation under this profile would run.
+
+binding:
+  pipeline: example-watchdog-patch
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}

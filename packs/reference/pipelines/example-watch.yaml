@@ -1,0 +1,32 @@
+# Reference pack example — minimal `watch` node in isolation.
+#
+# Demonstrates the activatable watchdog: a `watch` node with an incoming edge
+# stays dormant at registration and is armed only when the traversal reaches
+# it during a run (REQ-PIPELINE-009). Without the upstream edge the watch
+# would fire at registration.
+
+pipeline:
+  id: example-watch
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a watch node.'
+  keywords:
+    - reference
+    - example
+    - watch
+    - node
+
+  nodes:
+    begin:
+      uuid: 884faed7-a1ab-42b8-b246-1f275c766468
+      type: start
+      run_lane: main
+
+    on_commit:
+      uuid: fa5bd264-6263-4a42-b8ff-049fc1b1cedc
+      type: watch
+      run_lane: guard
+      condition:
+        type: git.commit
+      input:
+        upstream_output: "${nodes.begin.output}"

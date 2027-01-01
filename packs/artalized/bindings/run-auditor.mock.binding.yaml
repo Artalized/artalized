@@ -1,0 +1,9 @@
+# Mock wiring for the `run-auditor` pipeline: the audit agent runs from its scripted mock workflow
+# so an audited demo or reference run yields deterministic verdicts with no live LLM.
+
+binding:
+  pipeline: run-auditor
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    run-auditor-verdict: mock:run-auditor-verdict

@@ -1,0 +1,43 @@
+# Reference pack example — a pipeline-level external input with no declared
+# default (REQ-PIPELINE-035, REQ-UI-102 AC-4/AC-9).
+#
+# `example-inputs.yaml` already isolates the `inputs:` construct, but both of
+# its fields declare a `default` -- the launcher can always fill them in on
+# its own, so it never has to refuse a launch. This pipeline isolates the
+# other half of that construct: a required field with NO default, so the
+# launcher's disabled-reason state and its handoff to a run-monitor tab both
+# have a real, always-reproducible pipeline to demonstrate against.
+
+pipeline:
+  id: example-required-input
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a required external pipeline input.'
+  keywords:
+    - reference
+    - example
+    - required input
+    - inputs
+
+  inputs:
+    target:
+      type: text
+      label: "Target"
+      source: external
+      # No default -- this is the point of the example: the launcher must
+      # leave Launch run disabled, with a visible reason naming `target`,
+      # until the caller supplies a value.
+
+  nodes:
+    begin:
+      uuid: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+      type: start
+      run_lane: main
+
+    show:
+      uuid: b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e
+      type: script
+      script: 'echo "[example-required-input] target: $(cat)"'
+      input:
+        upstream_output: "${nodes.begin.output}"
+        target: "${pipeline.target}"

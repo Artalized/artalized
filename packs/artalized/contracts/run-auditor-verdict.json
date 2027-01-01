@@ -1,0 +1,22 @@
+{
+  "name": "run-auditor-verdict",
+  "input": {
+    "item": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "item_id": {
+      "type": "string",
+      "required": false
+    },
+    "verdicts": {
+      "type": "list",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "description": "Deep audit (REQ-PIPELINE-152): evaluates one node of a pipeline across the recorded executions its item lists, against every audit scope the item lists (any of intent, correctness, efficiency, fit and robustness), from the node's definition, its prompt, instruction or script sources and the recorded evidence of each execution, and returns one verdict per listed scope in the final message. item_id echoes the item's id when the agent can; the server correlates the answer to its audit item through the node run's recorded input, so a missing item_id is not an error. Each entry of verdicts is an object with the scope, its verdict (pass or finding) and a reason citing the evidence; a finding carries a severity, an efficiency or fit finding also names the origin of the cause and one handbook rule anchor, and fit may carry a proposal text (never an edit). The server checks each entry against the scope's rules and records a listed scope the answer leaves out as unauditable.",
+  "tools": []
+}

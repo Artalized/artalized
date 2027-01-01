@@ -1,0 +1,71 @@
+# Reference pack example -- an empty dynamic `fan-out` in isolation (REQ-PIPELINE-126).
+#
+# A dynamic fan-out splits the list its upstream node prints into one branch per
+# line. When the list is empty the fan-out runs zero branches: no branch row is
+# recorded, the aggregated output is an empty list, and the merge and every node
+# after it still run. A pipeline that has an ordinary zero-item case therefore
+# needs no count gate and no skipped twin.
+#
+# Topology:
+#
+#   [start:begin] --> [producer] --> [regions: dynamic fan-out] --> [sync: merge] --> [report]
+#
+# Behaviour (deterministic, no model call):
+#   1. [producer] -- prints nothing: the list is empty.
+#   2. [regions]  -- resolves the list, finds no item, runs zero branches.
+#   3. [sync]     -- merges the (absent) branches and completes.
+#   4. [report]   -- runs after the merge; marked `result: true`.
+#
+# Change the producer to print `alpha` and `beta` on separate lines and the same
+# pipeline runs two branches.
+#
+# Nodes used:
+#   start, script, fan-out (dynamic), merge
+
+pipeline:
+  id: example-fan-out-empty
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: an empty dynamic fan-out.'
+  keywords:
+    - reference
+    - example
+    - fan-out
+    - empty
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: 5593e2dd-fa6c-43e0-8f9f-76432a617f7b
+      type: start
+      run_lane: main
+
+    producer:
+      uuid: d7c0805b-e3f2-43cb-8602-c8a11a7d5148
+      type: script
+      script: "true"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    regions:
+      uuid: 77631542-14d7-4b67-8c7d-77b3f2d9279d
+      type: fan-out
+      dynamic: true
+      policy: fail_fast
+      input:
+        upstream_output: "${nodes.producer.output}"
+
+    sync:
+      uuid: 2769e2b5-71d2-4ce7-85b9-9e9a475b7809
+      type: merge
+      input:
+        upstream_output: "${nodes.regions.output}"
+
+    report:
+      uuid: ebb4e97e-7a3f-4708-9c14-e8fa048899b0
+      type: script
+      label: Report
+      result: true
+      script: echo "[example-fan-out-empty] report -- ran after a fan-out of zero branches"
+      input:
+        upstream_output: "${nodes.sync.output}"

@@ -1,0 +1,23 @@
+# E2E scenario for the reference nested `pipeline` construct
+# (example-pipeline-nested).
+#
+# Defining construct: the nested-pipeline node, which invokes another pipeline
+# (sub-validate) as a sub-run and surfaces its terminal state as this node's
+# output. Asserts the `sub` node completes (the sub-validate child reached
+# completed) and the run completes (AC-002).
+name: Reference — nested pipeline node
+description: >
+  Triggers example-pipeline-nested and asserts the sub node completes (its
+  sub-validate child run completed) and the parent run completes.
+pipeline: reference:pipelines/example-pipeline-nested.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: sub
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

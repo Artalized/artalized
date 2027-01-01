@@ -1,0 +1,18 @@
+{
+  "name": "example-select-identifiers",
+  "input": "text",
+  "output": {
+    "IDENTIFIERS": {
+      "type": "list",
+      "items": {
+        "type": "string",
+        "pattern": "^\\S+$"
+      },
+      "description": "One or more identifiers. Each element must be a single whitespace-free token — a prose sentence is not an identifier."
+    }
+  },
+  "description": "Minimal agent contract demonstrating an element-constrained list output (items + pattern) validated on node exit.",
+  "tools": [
+    "write_output"
+  ]
+}

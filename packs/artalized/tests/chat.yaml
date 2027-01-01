@@ -1,0 +1,48 @@
+# E2E scenario for the artalized native chat pipeline.
+#
+# Proves the multi-turn `human_input` pause/resume mechanism under the `mock`
+# profile (the real default profile drives an actual LLM conversation and is not
+# suitable for deterministic CI). Triggers chat.yaml, answers two human_input
+# prompts, and asserts the agent node completes and the run completes -- the
+# same construct already proven in isolation by the reference pack's
+# example-interactive-agent, exercised here against the shipping chat pipeline.
+name: Artalized -- chat pipeline (human_input) node
+description: >
+  Triggers chat under the mock profile, answers two human_input prompts, and
+  asserts the chat node and the run both complete.
+pipeline: artalized:pipelines/chat.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: chat
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_send:
+      node: chat
+      message: "Just exploring what this pipeline can do."
+
+  - hitl_accept:
+      node: chat
+
+  - wait_state:
+      node: chat
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_send:
+      node: chat
+      message: "That's all, bye!"
+
+  - hitl_accept:
+      node: chat
+
+  - wait_state:
+      node: chat
+      state: completed
+      timeout_s: 30
+
+  - wait_run_state:
+      state: completed

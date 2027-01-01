@@ -1,0 +1,7 @@
+{
+  "id": "pipeline.optimizer",
+  "name": "Pipeline Optimizer",
+  "description": "Analyzes an existing pipeline YAML across model sizing, context mode, DAG structure, and prompt quality, and emits an optimized YAML plus per-change rationale alongside the source.",
+  "execution_mode": "autonomous",
+  "workflow_reference": "pipeline.optimizer.workflow.md"
+}

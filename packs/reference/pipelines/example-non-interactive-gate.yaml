@@ -1,0 +1,68 @@
+# Reference pack example -- a run-level non-interactive mode and a gate's declared
+# `non_interactive:` outcome in isolation (REQ-PIPELINE-126).
+#
+# A gate is a node that asks a human (an `interactive: true` script). Declaring
+# `non_interactive:` on it says what the gate takes when the run has no human: the
+# gate does not run, nothing asks, and the declared `outputs` become the gate's own
+# output values so the nodes after it read them as usual. When the run is
+# interactive the same gate asks the human. No script twin and no flag node is
+# needed: the flag is a property of the run (`artalized run --non-interactive`, or
+# `non_interactive: true` in the trigger message), not a pipeline input.
+#
+# Topology:
+#
+#   [start:begin] --> [gate] --> [report]
+#
+# Behaviour:
+#   1. [gate]   -- asks "Proceed?" through the dialog channel; in a non-interactive
+#                  run it takes `decision: auto` instead.
+#   2. [report] -- prints the decision either way; marked `result: true`.
+#
+# Nodes used:
+#   start, script (interactive gate with `non_interactive:`), script
+
+pipeline:
+  id: example-non-interactive-gate
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a gate that declares a non-interactive outcome.'
+  keywords:
+    - reference
+    - example
+    - non-interactive
+    - gate
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: fed56190-5d34-4803-ba32-72d82dadb274
+      type: start
+      run_lane: main
+
+    gate:
+      uuid: 59e88cba-e567-4afc-9166-8843cdbf209b
+      type: script
+      interactive: true
+      label: Proceed?
+      script: |
+        printf '{"prompt": "Proceed?", "type": "choice", "choices": ["yes", "no"]}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        answer="$(python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])")"
+        printf '{"decision": "%s"}' "$answer" > "$ARTALIZED_OUTPUT_FILE"
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        decision:
+          type: string
+      non_interactive:
+        outputs:
+          decision: auto
+
+    report:
+      uuid: 36b7fd69-22c7-4778-ac49-3b2000fce62b
+      type: script
+      label: Report
+      result: true
+      script: echo "[example-non-interactive-gate] decision=$ARTALIZED_INPUT_decision"
+      input:
+        decision: "${nodes.gate.decision}"

@@ -1,0 +1,85 @@
+# Reference pack example -- a node granted a repository the project declared (REQ-PIPELINE-153).
+#
+#   begin --> write --> review --> check
+#
+# A project names the other repositories it works in once, in its repositories.json. A node
+# reaches one only by naming it in its `repositories` capability, and a pack's node also needs
+# the pack's `repositories` grant. demo/setup.sh declares `reference-companion`, a git checkout
+# beside the workspace, and links docs/linked-context/planning-notes.md into it. The shipped
+# pipeline names the repository by its declared label and hardcodes no absolute path.
+#
+# - `write` (script) is granted the repository. It follows the workspace link with readlink and
+#   appends a line to the file the link points to, inside the repository.
+# - `review` (agent) is granted it as well, so its isolated environment accepts the linked file as
+#   an instruction file. Scope under `binding_profile: mock`: the mock agent loads no instruction
+#   text, so this run proves the declaration passes startup and the node completes; the `default`
+#   binding (ai_tool `claude`) loads the file into a real session.
+# - `check` (script) names no repository. It succeeds only when the link is present while its
+#   target is a missing path inside its sandbox, which is what an ungranted node sees. The
+#   workspace ignores the link in git: a link git neither tracks nor ignores is the owner's own
+#   and lets every step reach the repository without a grant (REQ-PIPELINE-154).
+#
+# Without the declaration, startup refuses this pipeline, naming the node and the repository.
+
+pipeline:
+  id: example-repositories
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a node granted a declared repository.'
+  keywords:
+    - reference
+    - example
+    - capabilities
+    - repositories
+  binding_profile: mock
+  agent_environment: isolated
+
+  nodes:
+    begin:
+      uuid: 9d1db0f2-85e5-444d-ae3b-5bf8c6c72e5d
+      type: start
+      run_lane: main
+
+    write:
+      uuid: 752c1ad3-6638-4e2f-8678-806657bd5c08
+      type: script
+      script: |
+        target="$(readlink -f docs/linked-context/planning-notes.md)"
+        printf 'written by example-repositories\n' >> "$target"
+        echo "[write] appended through the link into $target"
+      capabilities:
+        repositories:
+          - reference-companion
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    review:
+      uuid: b5c00a1e-b5b9-4e31-aa9a-8ecba3fc2016
+      type: agent
+      contract: example-analyse
+      result: true
+      instruction_files:
+        - docs/linked-context/planning-notes.md
+      capabilities:
+        repositories:
+          - reference-companion
+      input:
+        text: "${nodes.write.output}"
+
+    check:
+      uuid: 66d206d3-5d18-4c13-9dba-3f6450698f78
+      type: script
+      script: |
+        link=docs/linked-context/planning-notes.md
+        if test -L "$link" && test ! -e "$link"; then
+          echo "[check] the link is present; its repository is a missing path"
+        else
+          echo "[check] the repository is visible without a grant"
+          exit 1
+        fi
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.review.output}"

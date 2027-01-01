@@ -1,0 +1,10 @@
+# Real wiring for the example `example-cache-lapse` pipeline: `resumed`
+# issues a real `--resume`, so a flagged lapse corresponds to a real cache
+# re-write on the provider side.
+
+binding:
+  pipeline: example-cache-lapse
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-analyse: acme:example-analyse

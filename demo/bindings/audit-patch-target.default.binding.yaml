@@ -1,0 +1,10 @@
+# Default wiring for the demo `audit-patch-target` pipeline (REQ-PIPELINE-109).
+#
+# Its one agent node takes its brief from a `prompt_file:`, so there is no contract to resolve. The
+# pipeline itself defaults to the mock profile.
+
+binding:
+  pipeline: audit-patch-target
+  profile: default
+  ai_tool: claude
+  resolve: {}

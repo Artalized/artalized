@@ -1,0 +1,65 @@
+# Demo pipeline -- a script node's reference document reaches the watchdog's repair (REQ-PIPELINE-125).
+#
+# End-to-end scenario for the `reference:` field of a `script` node, distinct from the single-construct
+# reference `example-script-reference`: the failing `deploy` node declares
+# `reference: .artalized/references/script-reference/deploy.md`, a Markdown file explaining the step.
+# `prepare` and `announce` succeed and declare none, and no node on a successful run receives the
+# file. When `deploy` fails, the pipeline-level `watchdog:` starts the bound repair pipeline
+# (`reference:example-script-reference-patch`) with the file's text as its `node_reference` input,
+# beside the failure diagnostic; the repair publishes a patched copy of the script, the engine
+# re-runs `deploy` from it and `announce` runs afterward.
+#
+# Topology:
+#
+#   [main] --> [prepare] --> [deploy] --> [announce]
+#                            (fails; the repair receives deploy's reference text,
+#                             the node is re-run from the patched copy)
+#
+# Run `python3 demo/scripts/script_reference_demo.py --workspace <demo workspace>` against a running
+# demo server to trigger the scenario and print the reference the repair received. See doc/demo.md.
+#
+# The reference pack is installed in the demo workspace (demo/setup.sh), which is where the bound
+# repair pipeline and the repaired script `flaky-deploy.sh` come from; demo/setup.sh copies
+# demo/references/ to `.artalized/references/`.
+
+pipeline:
+  id: script-reference
+  pack: artalized/demo
+  binding_profile: mock
+  user_invocable: true
+
+  watchdog:
+    pipeline: reference:example-script-reference-patch
+    max_attempts: 1
+
+  nodes:
+    main:
+      uuid: 5a0e2c3f-9d41-4f6b-a7c8-2b1d0e9f4a60
+      type: start
+      run_lane: main
+
+    prepare:
+      uuid: 0f7d3b8e-61a2-4c95-8d3e-7c4a9b1e2d71
+      type: script
+      script: echo "[script-reference] prepare -- always succeeds"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    deploy:
+      uuid: c8b4a1d2-3e57-4a09-9f6c-1d2e3f4a5b82
+      type: script
+      script: reference:scripts/flaky-deploy.sh
+      reference: .artalized/references/script-reference/deploy.md
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.prepare.output}"
+
+    announce:
+      uuid: 7e1f9a3c-5b6d-4e28-b0a4-9c8d7e6f5a93
+      type: script
+      script: echo "[script-reference] announce -- reached because the repaired deploy succeeded"
+      input:
+        upstream_output: "${nodes.deploy.output}"

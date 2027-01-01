@@ -1,0 +1,38 @@
+# E2E scenario for the reference context-presets constructs
+# (example-context-presets).
+#
+# Defining constructs: pipeline-level `context_sources` presets on an
+# `agent_environment: isolated` pipeline, a node-level replacement and a
+# node-level empty list. Under the mock binding the pipeline must pass startup
+# validation, every agent node must run to completion, and the run row must
+# record each node's effective sources with the level they came from.
+name: Reference — named context presets in an isolated environment
+description: >
+  Triggers example-context-presets under the mock profile, asserts the last
+  agent node and the run complete, and asserts the run row records the
+  inherited, replaced and emptied context sources with their levels.
+pipeline: reference:pipelines/example-context-presets.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: bare
+      state: completed
+      timeout_s: 60
+
+  - wait_run_state:
+      state: completed
+
+  - assert_run_context_sources:
+      pipeline_id: example-context-presets
+      nodes:
+        step:
+          value: [project_memory, local_memory]
+          level: pipeline
+        override:
+          value: [rules]
+          level: node
+        bare:
+          value: []
+          level: node

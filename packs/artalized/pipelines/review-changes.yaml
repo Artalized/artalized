@@ -1,0 +1,130 @@
+# Review your latest change, pick the fixes you want, and have them applied.
+#
+# The first pipeline a new user runs, on their own repository (REQ-PLATFORM-076). It shows the whole
+# idea in one short run: scripts do everything that needs no judgement, one AI step does the
+# reviewing, and a person decides what happens to their files.
+#
+# Topology:
+#
+#   [begin] -> [collect] -> [review] -> [check] -> [choose] -> [apply]
+#
+#   collect -- uncommitted changes, or else the latest commit. Nothing to review ends the run here,
+#              before any AI step.
+#   review  -- the one AI step: finds defects and proposes an exact replacement for each.
+#   check   -- drops any proposal that cannot be applied exactly, or that is outside the change.
+#              No proposal left ends the run.
+#   choose  -- the person picks fixes. A non-interactive run picks none, so it only reports.
+#   apply   -- applies the picked fixes to the working tree. Commits nothing.
+#
+# Handbook choices (doc/pipeline-authoring.md):
+# - Node type selection: `script` for all but the review, which is the only judgement.
+# - Node granularity: one agent finds the defects and writes their fixes, because a fix needs the
+#   context the finding was made in. The fixes are data, so a script applies them.
+# - Session mode: `fresh` (handbook default). Model tier: `sonnet`, judgement work.
+# - Agent session context: isolated (the engine default).
+# - Built-in tool set: `Read`, `Grep` and `ToolSearch`. `Bash` is left out on purpose: this is the
+#   first pipeline somebody runs on their own code, so its AI step can change nothing.
+# - Input delivery: interpolated; `collect` caps the diff well under the engine's limit.
+# - Output delivery: `write_output`, because the findings are a structured list.
+# - Recommended default on a gate: none, because the answer changes the person's files.
+
+pipeline:
+  id: review-changes
+  pack: artalized/artalized
+  description: Review your latest change with AI, pick the fixes you want, and have them applied.
+  keywords:
+    - review my changes
+    - code review
+    - find bugs
+    - first run
+    - getting started
+
+  nodes:
+    begin:
+      uuid: 03161a0a-e778-49e9-9afc-17b72c51a5c9
+      type: start
+      run_lane: main
+
+    collect:
+      uuid: 077264bf-9513-453a-b738-fdd290fa2e75
+      type: script
+      label: "Collect your latest change"
+      script: "artalized:nodes/review-changes/scripts/collect_changes.py"
+      input:
+        upstream_output: "${nodes.begin.output}"
+      outputs:
+        state:
+          type: enum
+          values: [changes, nothing]
+        scope: {type: string}
+        files: {type: list}
+        diff: {type: string}
+      ends_run:
+        status: completed
+        message: "Nothing to review yet. Change or commit a file, then run this again."
+        when:
+          output: state
+          equals: nothing
+
+    review:
+      uuid: 9b252d86-b52c-4eda-8296-d39f0f37735f
+      type: agent
+      contract: review-changes
+      label: "Review it with AI"
+      model: sonnet
+      tools: [Read, Grep, ToolSearch]
+      interpolate_inputs: true
+      input:
+        scope: "${nodes.collect.scope}"
+        diff: "${nodes.collect.diff}"
+
+    check:
+      uuid: 7fabbf73-da49-48f0-a4e6-38479b15ddfb
+      type: script
+      label: "Check the proposed fixes"
+      script: "artalized:nodes/review-changes/scripts/check_findings.py"
+      input:
+        files: "${nodes.collect.files}"
+        findings: "${nodes.review.findings}"
+      outputs:
+        state:
+          type: enum
+          values: [fixable, clean]
+        count: {type: number}
+        findings: {type: list}
+        menu: {type: string}
+      ends_run:
+        status: completed
+        message: "No defects found in ${nodes.collect.scope}."
+        when:
+          output: state
+          equals: clean
+
+    choose:
+      uuid: f2e6b792-1996-40ca-9725-bd8f7ec488b9
+      type: script
+      interactive: true
+      label: "Pick the fixes"
+      script: "artalized:nodes/review-changes/scripts/choose_findings.py"
+      input:
+        count: "${nodes.check.count}"
+        menu: "${nodes.check.menu}"
+      outputs:
+        selected: {type: list}
+      non_interactive:
+        outputs:
+          selected: []
+
+    apply:
+      uuid: 2d596a8d-6733-410a-b127-d115bb4a090d
+      type: script
+      label: "Apply your picks"
+      script: "artalized:nodes/review-changes/scripts/apply_fixes.py"
+      input:
+        findings: "${nodes.check.findings}"
+        selected: "${nodes.choose.selected}"
+      outputs:
+        message: {type: string}
+      ends_run:
+        status: completed
+        message: "${nodes.apply.message}"

@@ -1,0 +1,7 @@
+{
+  "fixture": {
+    "source": "git push stderr, exit 128"
+  },
+  "failure_reason": "git push origin HEAD failed: fatal: Authentication failed for 'https://github.com/example/project.git/'",
+  "expected_class": "git_remote_unavailable"
+}

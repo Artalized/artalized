@@ -1,0 +1,52 @@
+# Demo pipeline -- the two sides of node replay's `side_effects` gate (REQ-PIPELINE-108).
+#
+# A replay re-runs one recorded node execution, and what it may touch depends on the
+# node's `side_effects:` declaration. This pipeline carries one node of each kind that
+# the `example-replay` reference pipeline (which has only `none` nodes) leaves out:
+#
+#   [begin] --> [prepare] --> [publish]
+#
+#   1. [begin]   -- manual trigger entry point; the pipeline takes no inputs
+#   2. [prepare] -- `side_effects: workspace`. A replay runs it in a throwaway worktree at
+#                   the recorded execution-root commit with the recorded uncommitted diff
+#                   applied, never in the live checkout.
+#   3. [publish] -- `side_effects: external`. It records no tool results and no mock binding
+#                   covers a script, so a replay of it is refused with
+#                   `external_without_recorded_responses`: an external node is never
+#                   replayed live.
+#
+# `demo/scripts/replay_demo.py` replays [publish] to show the refusal. Both nodes are
+# scripts, so nothing here needs an LLM; `binding_profile: mock` matches the other demo
+# pipelines.
+#
+# This pipeline is part of the demo project (artalized/demo).
+
+pipeline:
+  id: replay-target
+  pack: artalized/demo
+  user_invocable: true
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: a42fea03-5f5a-477b-8cf6-d5309b0ec25d
+      type: start
+      run_lane: main
+
+    prepare:
+      uuid: b200e459-fd7f-44da-918d-0f75f003f3f7
+      type: script
+      script: echo "[replay-target] prepare -- touches only the workspace"
+      side_effects: workspace
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    publish:
+      uuid: 9c46815c-0a1e-4627-a649-5f77b2129c20
+      type: script
+      script: echo "[replay-target] publish -- stands in for a call to an outside system"
+      side_effects: external
+      input:
+        upstream_output: "${nodes.prepare.output}"

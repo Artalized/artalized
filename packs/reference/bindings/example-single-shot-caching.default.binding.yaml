@@ -1,0 +1,10 @@
+# Default binding for the reference `example-single-shot-caching` pipeline.
+#
+# Both nodes are inline-prompt agents with no contract, so no `resolve:`
+# entries are needed.
+
+binding:
+  pipeline: example-single-shot-caching
+  profile: default
+  ai_tool: claude
+  resolve: {}

@@ -1,0 +1,58 @@
+# The one Python distribution a release builds (REQ-PLATFORM-071): the server, the pipeline
+# engine and the CLI plus the allowlisted first-party packs, installed together as
+# `uv tool install artalized` / `pipx install artalized`. The component pyproject.toml files
+# (server/, pipeline/, cli/, packs-dist/) stay for development and independent testing; this
+# project holds no source of its own -- hatch_build.py vendors the component packages at build
+# time. Keep `dependencies` the union of the components' third-party dependencies and `scripts`
+# the union of their console scripts (tests/scripts/test_platform_dist.py pins both).
+[project]
+name = "artalized"
+version = "0.1.0"
+# The strictest component floor (cli/pyproject.toml explains the argparse fixes it needs).
+requires-python = ">=3.12.7"
+description = "Artalized: orchestrate AI agents through configurable pipelines -- server, engine and CLI"
+# The page on PyPI. A text of its own, because the relative links and pictures of the
+# repository's README do not work there.
+readme = "README.md"
+license = "Apache-2.0"
+dependencies = [
+    "anthropic>=2",
+    "cryptography>=42",
+    "google-auth>=2.30",
+    "jsonschema>=4.0",
+    "packaging>=24.0",
+    "pyyaml>=6.0",
+    "requests>=2.31",
+    "segno>=1.6",
+    "uuid6>=2024.7.10",
+    "watchdog>=4.0",
+    "websockets>=12.0",
+]
+
+[project.scripts]
+artalized-server = "artalized_server.__main__:main"
+artalized-mcp-server = "artalized_server.mcp:main"
+artalized-engine = "artalized_pipeline.cli:main"
+ai = "artalized_cli.app:ai_main"
+artalized = "artalized_cli.app:main"
+
+[project.urls]
+Homepage = "https://github.com/Artalized/artalized"
+Documentation = "https://github.com/Artalized/artalized/blob/master/doc/installation.md"
+
+# Pinned exactly: the backend writes its own version into the wheel, and re-running a release tag
+# only gets past the files already on the package index when it rebuilds them byte for byte.
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+# Every file in either archive comes from hatch_build.py's force-include map, so the wheel
+# never picks up this directory's own pyproject.toml or build hook as package content.
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.sdist]
+include = ["pyproject.toml", "hatch_build.py", "README.md"]
+
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"

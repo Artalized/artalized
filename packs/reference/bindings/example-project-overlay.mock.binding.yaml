@@ -1,0 +1,14 @@
+# Mock wiring for the example `example-project-overlay` pipeline.
+#
+# Both agent nodes share the `example-analyse` contract. The mock agent runs no
+# real session and loads nothing, so the overlaid servers and tools are not
+# loaded under this binding; it proves the project overlay is found, validated,
+# merged and recorded, and that the pipeline runs (see the pipeline's own
+# header comment).
+
+binding:
+  pipeline: example-project-overlay
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    example-analyse: mock:example-analyse

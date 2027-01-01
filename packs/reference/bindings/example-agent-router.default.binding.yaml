@@ -1,0 +1,14 @@
+# Production wiring for the example `example-agent-router` pipeline.
+#
+# Maps the agent_router node's `example-gate` contract to a real workflow
+# implementation under `acme:<name>`. The real workflow file is not
+# shipped by the reference pack; this binding exists so a target
+# deployment with the `acme` pack installed can drive the pipeline
+# through `claude` end-to-end. The demo drives it via the `mock` profile.
+
+binding:
+  pipeline: example-agent-router
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-gate: acme:example-gate

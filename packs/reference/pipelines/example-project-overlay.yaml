@@ -1,0 +1,70 @@
+# Reference pack example — a project overlays agent-context fields onto this
+# pack pipeline without owning a copy of it (REQ-PIPELINE-120).
+#
+#   begin --> step --> override
+#
+# This file declares no `mcp_servers`, `instruction_files` or `tools`. The
+# project adds them by committing a small overlay, never by copying the file:
+#
+#   .artalized/overlays/reference/example-project-overlay.yaml
+#
+#   mcp_servers: [reference-tools]        # pipeline default for every AI node
+#   tools: [Read, Grep]                   # pipeline default for nodes with no `tools`
+#   nodes:
+#     override:
+#       tools: [Read]                     # replaces the default for this node
+#
+# The engine merges the overlay onto this pipeline in memory at load time: a
+# node entry replaces that node's list, a pipeline entry replaces the pipeline
+# default, and lists are replaced, never appended. This file is never
+# rewritten, so every later upstream change to it still arrives. Only the three
+# fields above can be overlaid; nodes, edges, `when:` gates, fan-out, `model`,
+# `context`, `base_session` and `agent_environment` stay with the pipeline's
+# author, and an overlay that names any of them, an unknown node id, an MCP
+# server configured nowhere, or `mcp_servers`/`instruction_files` on an ambient
+# pipeline is refused at startup, naming the overlay file and entry.
+#
+# Each run records the overlay it applied (file, content hash, changed node
+# ids) on its run row, and a node's definition hash covers the merged values,
+# so a difference in behaviour or token cost is attributable to the overlay.
+#
+# `demo/setup.sh` writes the overlay and the `reference-tools` server it names
+# into the demo workspace. Without the overlay this pipeline runs unchanged.
+#
+# Scope under `binding_profile: mock`: the mock agent runs no real session and
+# loads nothing, so this run proves the overlay is found, validated, merged
+# and recorded, not a loaded server.
+
+pipeline:
+  id: example-project-overlay
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a project overlay on a pack pipeline.'
+  keywords:
+    - reference
+    - example
+    - overlay
+    - project
+  binding_profile: mock
+  agent_environment: isolated
+
+  nodes:
+    begin:
+      uuid: 5b0f2a3e-7c41-4d58-9a36-1e8d2c4f6b07
+      type: start
+      run_lane: main
+
+    step:
+      uuid: c3e19d72-5a84-4b6f-8d20-7f1a9e3b5c14
+      type: agent
+      contract: example-analyse
+      input:
+        text: "${nodes.begin.output}"
+
+    override:
+      uuid: 8a64f1d9-2b37-4e05-b7c8-3d5e0a9f1c62
+      type: agent
+      contract: example-analyse
+      result: true
+      input:
+        text: "${nodes.step.output}"

@@ -1,0 +1,219 @@
+# Demo pipeline — single reference for all supported Artalized node types.
+#
+# Active-run indicator (REQ-UI-056): while the development pipeline is running,
+# the pipeline editor toolbar shows an active-run indicator ("N running") that
+# navigates directly to this run's detail screen. Trigger a run and keep the
+# editor open to observe the indicator and confirm correct navigation.
+#
+# Topology:
+#
+#   [start:main] ──► [describe] ──► [analyse] ──► [validate] ──► [sub-check] ──► [approve] ──► [review] ──► [decide]
+#                     (HITL,text)                  (outputs:       validated       (HITL,choice)               │
+#                                                  return_code) ──► validation_failed ──► [notify-fail]        ├──────────────┐
+#                                                                                              ▼                ▼             ▼
+#                                                                                          [build]          [notify]
+#
+# Nodes used:
+#   start           — manual trigger entry point
+#   agent           — LLM-backed analysis (analyse)
+#   script          — deterministic processing (validate, build, notify)
+#                     validate demonstrates REQ-PIPELINE-020: the 'outputs' block routes
+#                     exit-code 0 to the 'validated' branch and any non-zero exit to
+#                     'validation_failed', eliminating the need for a separate agent_router node.
+#   pipeline        — nested pipeline execution (sub-check → sub-validate).
+#                     sub-check also demonstrates REQ-PIPELINE-030: the explicit
+#                     I/O boundary. Its `inputs:` block is the only channel
+#                     through which parent state crosses into the subpipeline,
+#                     and the subpipeline's declared `outputs:` are the only
+#                     values that come back — read here as
+#                     `${nodes.sub_check.verdict}`.
+#   interactive     — human-in-the-loop gate via 'interactive: true' on a script
+#                     node (REQ-PIPELINE-027 promoted interactivity from a node type
+#                     to a property). Three gates are present: describe (text),
+#                     approve (choice), review (text). The node's script writes a
+#                     dialog request to $ARTALIZED_DIALOG_DIR/request.json and blocks
+#                     on response.json; the upstream edge uses the REQ-PIPELINE-028
+#                     map-form 'input:'.
+#   agent_router         — conditional branching (decide)
+#   variables       — pipeline-scoped constants (`${pipeline.*}`); the
+#                     `environment` key is referenced in the agent_router node's
+#                     additional_context to demonstrate scope resolution.
+
+pipeline:
+  id: development
+  pack: artalized/demo
+  # REQ-PIPELINE-039: the executable is selected by the active binding
+  # (`development.<profile>.binding.yaml`), not the pipeline. Set
+  # `binding_profile: mock` so out-of-the-box demo runs hit the mock
+  # workflows without an LLM dependency; override at trigger time via
+  # `pipeline.trigger`'s `binding_profile` field.
+  binding_profile: mock
+  # auto_start (REQ-PIPELINE-015): when true, the server activates the pipeline
+  # immediately after registration and re-activates it on server restart. The
+  # demo keeps it false so register.sh demonstrates the manual-trigger flow;
+  # set to true to exercise the auto-start path.
+  auto_start: false
+  variables:
+    environment: "production"
+
+  # REQ-PIPELINE-035: declare the up-front parameters this pipeline needs at
+  # trigger time. Two HITL inputs are declared — one for each interactive gate.
+  # source: hitl links each declaration to the node that collects the value;
+  # source: external inputs would be supplied by the triggering caller directly.
+  inputs:
+    project_description:
+      type: text
+      label: "Provide a one-line description of the change you want to make"
+      source: hitl
+      hitl_node: describe
+    approval_gate:
+      type: choice
+      label: "Approve the validation result?"
+      source: hitl
+      hitl_node: approve
+      choices:
+        - "Yes"
+        - "No"
+
+  nodes:
+    main:
+      uuid: 0555bbc4-1e00-41ae-9cc2-ed95ce3b5f2e
+      name: 'Start #1'
+      type: start
+      run_lane: main
+
+    describe:
+      uuid: 91d3f7a2-1ee0-4c0b-9b95-7ad3c4ebd910
+      name: 'Script #10 - Describe'
+      type: script
+      interactive: true
+      label: "Initial Description"
+      script: |
+        printf '{"prompt": "Provide a one-line description of the change you want to make", "type": "text"}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    analyse:
+      uuid: f75393ba-c73a-4fe6-918a-5edeb1b8d331
+      name: 'Agent #2'
+      type: agent
+      contract: analyse
+      model: haiku
+      # Declarative headline (emitted when the node starts, interpolated like
+      # `input:` values): `artalized run` renders it as this node's live
+      # progress line.
+      headline: "Analysing the described change for ${pipeline.environment}"
+      input:
+        text: "${nodes.describe.output}"
+
+    validate:
+      uuid: 5e53fd1f-f3af-411b-81a6-d59e1a277eaa
+      name: 'Script #3'
+      type: script
+      script: demo/scripts/validate.py
+      input:
+        upstream_output: "${nodes.analyse.output}"
+      # REQ-PIPELINE-020: multi-output routing replaces a separate agent_router node.
+      # Exit code 0 → 'validated' branch (continues to sub-check pipeline).
+      # Any non-zero exit → 'validation_failed' branch (routes to notify_fail).
+      # Integer-literal pattern keys are matched first (pass 1 in
+      # `runner._match_return_code`), making `0: validated` the more
+      # pedagogical form than the reserved-word shortcut `success: validated`.
+      outputs:
+        mode: return_code
+        map:
+          "0": validated
+        default: validation_failed
+
+    notify_fail:
+      uuid: d7e8f901-2345-6789-abcd-ef0123456789
+      name: 'Script #11'
+      type: script
+      result: true
+      script: demo/scripts/notify.py
+      input:
+        upstream_output: "${nodes.validate.validation_failed}"
+
+    sub_check:
+      uuid: 3254dd67-034b-4cac-983c-2a1be304b6bb
+      name: 'Pipeline #4'
+      type: pipeline
+      pipeline: sub-validate
+      input:
+        upstream_output: "${nodes.validate.validated}"
+      # REQ-PIPELINE-030: the explicit call-site I/O boundary. `inputs:` is the
+      # ONLY channel through which parent state reaches the subpipeline — it
+      # inherits neither `${pipeline.*}` nor `${nodes.*}` from this pipeline.
+      # Three forms are shown: an upstream node reference, a parent variable
+      # reference, and the longhand optional form whose declared default the
+      # engine seeds when the call site binds no parent value.
+      inputs:
+        analysis: "${nodes.analyse.output}"
+        environment: "${pipeline.environment}"
+        strictness:
+          default: "normal"
+
+    approve:
+      uuid: 3cfd352a-6f2d-429b-9d72-dcc8b9129634
+      name: 'Human Approval Gate'
+      type: script
+      interactive: true
+      script: |
+        printf '{"prompt": "Approve the validation result?", "type": "choice", "choices": ["yes", "no"]}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])"
+      outputs:
+        output: "stdout"
+      # The subpipeline returns exactly what it declared: `verdict`. Reading any
+      # other key off sub_check is rejected at registration.
+      input:
+        upstream_output: "${nodes.sub_check.verdict}"
+
+    review:
+      uuid: 58613c92-ef64-4661-8847-f54d8e801106
+      name: 'Human Review Gate'
+      type: script
+      interactive: true
+      label: "Human Review Gate"
+      script: |
+        printf '{"prompt": "Review the work and provide your decision (reply approve to proceed, or describe what needs to change)", "type": "text"}' > "$ARTALIZED_DIALOG_DIR/request.json"
+        until [ -f "$ARTALIZED_DIALOG_DIR/response.json" ]; do sleep 0.1; done
+        python3 -c "import json,os; f=os.environ['ARTALIZED_DIALOG_DIR']+'/response.json'; d=json.load(open(f)); os.unlink(f); print(d['response'])"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.approve.output}"
+
+    decide:
+      uuid: 825085de-8481-4e00-85b8-437363a8127e
+      name: 'Agent router #7'
+      type: agent_router
+      contract: decide
+      additional_context: "Route approved ${pipeline.environment} work to build; route rejected work to notification."
+      input:
+        review_decision: "${nodes.review.output}"
+
+    build:
+      uuid: 2e73e30d-32f7-4955-ab53-2ebbf7420c42
+      name: 'Script #8'
+      type: script
+      # Declared run result (one mark per terminal path): whichever of the
+      # three sinks the run traverses supplies the final block `artalized run`
+      # prints at completion.
+      result: true
+      script: demo/scripts/build.py
+      input:
+        upstream_output: "${nodes.decide.approved}"
+
+    notify:
+      uuid: c44d63d4-16b5-455a-a0ce-3d09de8e9429
+      name: 'Script #9'
+      type: script
+      result: true
+      script: demo/scripts/notify.py
+      input:
+        upstream_output: "${nodes.decide.rejected}"

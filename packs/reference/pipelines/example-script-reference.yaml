@@ -1,0 +1,68 @@
+# Reference pack example -- a `script` node's `reference:` document (REQ-PIPELINE-125).
+#
+# `reference:` names a pack-relative Markdown file that explains the step the script runs: what it
+# is for, what its outcomes mean and when a retry is right. No script and no agent node receives it
+# on a run where the script succeeds. When the script fails and the pipeline's `watchdog:` binds a
+# repair pipeline, the engine hands the file's text to the repair beside the failure diagnostic, as
+# the `node_reference` input (and whole in the evidence file), so the repair can judge what went
+# wrong and how the step is meant to be used. Startup refuses a reference that resolves nowhere.
+#
+# The reference text is resolved like an agent's instruction text (REQ-PIPELINE-143): its
+# config-conditional region (`<!-- if: target == "production" -->`) and its `${config.target}` site
+# resolve from the run's settings (`example-script-reference.config.json` declares `target`), so the
+# repair receives the one retry guidance that applies and no markers, and the failed node run
+# records the decision (`prompt_resolution`, source `reference`).
+#
+# Here `deploy` runs the installed script `flaky-deploy.sh`, which always exits non-zero, and
+# declares `reference: reference:nodes/example-script-reference/deploy/reference.md`. The bound
+# repair pipeline `example-script-reference-patch` publishes a patched copy and prints the reference
+# it received; the engine re-runs `deploy` from that copy and `announce` runs afterward. The
+# `announce` node, which succeeds, declares no reference and nothing reads one on its run.
+#
+# Topology:
+#
+#   [main] --> [deploy] --> [announce]
+#                 (fails; the repair receives deploy's reference text,
+#                  the node is re-run from the patched copy)
+#
+# Nodes used:
+#   start, script (`reference:`), pipeline-level `watchdog:`
+
+pipeline:
+  id: example-script-reference
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a script node reference document.'
+  keywords:
+    - reference
+    - example
+    - script
+    - reference
+  binding_profile: mock
+
+  watchdog:
+    pipeline: reference:example-script-reference-patch
+    max_attempts: 1
+
+  nodes:
+    main:
+      uuid: 3d0c6a52-8d3e-4b57-9a58-5d2f5a0b4c11
+      type: start
+      run_lane: main
+
+    deploy:
+      uuid: 9b6f4f0a-3c0d-4a89-8e0c-6a3a5b0e7d22
+      type: script
+      script: reference:scripts/flaky-deploy.sh
+      reference: reference:nodes/example-script-reference/deploy/reference.md
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    announce:
+      uuid: c1a7e0d4-52b1-4f3e-9d7a-0b8e6f4c3a33
+      type: script
+      script: echo "announce reached because the repaired deploy succeeded"
+      input:
+        upstream_output: "${nodes.deploy.output}"

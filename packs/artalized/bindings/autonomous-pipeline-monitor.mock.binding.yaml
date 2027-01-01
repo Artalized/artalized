@@ -1,0 +1,11 @@
+# Mock wiring for the Autonomous Pipeline Monitor pipeline (REQ-PLATFORM-030).
+#
+# Used by tests and the demo, which ask for the `mock` profile. It maps the `monitor-observe`
+# contract to its scripted mock workflow, so those runs need no live LLM.
+
+binding:
+  pipeline: autonomous-pipeline-monitor
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    monitor-observe: mock:monitor-observe

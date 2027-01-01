@@ -1,0 +1,9 @@
+# Production wiring for the `audit-patch-author` pipeline (REQ-PIPELINE-109): the author runs on
+# the real `claude` ai_tool from its co-located node bundle under `packs/artalized/nodes/`.
+
+binding:
+  pipeline: audit-patch-author
+  profile: default
+  ai_tool: claude
+  resolve:
+    audit-patch-author: artalized:audit-patch-author

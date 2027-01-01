@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "exercises": {
+    "completes": {
+      "description": "The target runs to completion in a one-commit sandbox.",
+      "trigger_inputs": {},
+      "workspace_snapshot": {
+        "recipe": {
+          "commits": [
+            {"message": "seed", "files": {"README.md": "pipeline improver demo exercise\n"}}
+          ]
+        }
+      },
+      "checks": [
+        {"type": "run_status", "equals": "completed"},
+        {"type": "node_output_contains", "node": "target_node", "text": "target_node ran"}
+      ]
+    }
+  }
+}

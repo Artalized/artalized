@@ -1,0 +1,68 @@
+# Demo pipeline — declarative `when` gate with skip-and-prune (REQ-PIPELINE-021).
+#
+# End-to-end scenario for the `when` gate: a node carries a single expression
+# evaluated exactly once at pipeline startup against the workspace's
+# `.artalized/config.json`. A falsy gate marks the node — and every transitive
+# downstream descendant — as `skipped`; edges are not re-routed. Missing config
+# keys and comparison operand-type mismatches are caught at registration.
+#
+# Topology:
+#
+#   [main] ──► [build] ──┬──► [publish (when gate)] ──► [announce]
+#                        └──► [summary]
+#
+# Behaviour (with the demo config's `enable_optional_stage: false`):
+#   1. [main]     — manual trigger entry point
+#   2. [build]    — no gate, always runs
+#   3. [publish]  — gated on `config.enable_optional_stage == true`; the demo
+#                   config sets it false, so this node is skipped
+#   4. [announce] — downstream of [publish]; pruned along with it
+#   5. [summary]  — on the ungated branch off [build]; always runs, proving only
+#                   the gated subgraph is pruned
+#
+# Flip `enable_optional_stage` to `true` in the workspace's
+# `.artalized/config.json` and both [publish] and [announce] run.
+
+pipeline:
+  id: when-skip
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 87e87a7c-325e-47b2-9ecc-ac185f047928
+      type: start
+      run_lane: main
+
+    build:
+      uuid: c28479ab-fa0e-4c6c-801d-8dbf1458ae1b
+      type: script
+      script: echo "[when-skip] build — always runs"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    publish:
+      uuid: 6afe4c75-85ba-4f4e-a0f1-00815b762f8a
+      type: script
+      when: config.enable_optional_stage == true
+      script: echo "[when-skip] publish — runs only when enable_optional_stage is true"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.build.output}"
+
+    announce:
+      uuid: c818d7f3-c873-4c9c-a7f7-c9d5fb1d9643
+      type: script
+      script: echo "[when-skip] announce — downstream of publish, pruned with it"
+      input:
+        upstream_output: "${nodes.publish.output}"
+
+    summary:
+      uuid: 78b18a58-d47f-4ebe-8e9b-fa52a8914882
+      type: script
+      script: echo "[when-skip] summary — ungated branch off build, always runs"
+      input:
+        upstream_output: "${nodes.build.output}"

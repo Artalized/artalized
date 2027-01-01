@@ -1,0 +1,101 @@
+# Demo pipeline — per-item executions of the nodes inside a fan-out (REQ-BUG-021).
+#
+# Topology:
+#
+#   [main] ──► [by_language (fan-out: en, fr, de)]
+#                    │  one branch per language; each branch runs the three
+#                    │  interior nodes below in its own subscope
+#                    ▼
+#               [draft] ──► [check] ──► [fix (edge condition)] ──► [record]
+#
+# Behaviour:
+#   1. [by_language] — one branch per language
+#   2. [draft]       — runs once per branch
+#   3. [check]       — runs once per branch; its typed output `verdict` is
+#                      "refused" for the French draft and "accepted" for the
+#                      other two (demo/scripts/check_translation.py)
+#   4. [fix]         — its edge is gated on `nodes.check.verdict == 'refused'`,
+#                      so it runs for the French branch only and is skipped for
+#                      the other two
+#   5. [record]      — runs once per branch, after `check` and `fix`
+#
+# Every execution of an interior node leaves its own node-run record carrying the
+# fan-out item key (`by_language/0`, `by_language/1`, ...), so the run monitor
+# shows each node with its real status across the items instead of pending or
+# skipped, and opens one item's execution (status, timing, output). `artalized
+# runs status <run-id>` lists each execution per item and `artalized runs usage
+# <run-id>` groups usage by node and item.
+
+pipeline:
+  id: fan-out-item-runs
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 5b1e8c42-7a3d-4f69-9c05-e2d7a4b8f136
+      type: start
+      run_lane: main
+
+    by_language:
+      uuid: 8d4a2f70-1c95-4e3b-a6d8-3f9b5c1e7a24
+      type: fan-out
+      items:
+        - en
+        - fr
+        - de
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    draft:
+      uuid: 2f7c9e15-b3a8-4d60-8e41-c5a1d9f3b7e8
+      type: script
+      script: echo "drafted"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.by_language.output}"
+
+    check:
+      uuid: 9a3d6b81-e5c2-4f07-b1a9-7d4e2c8f6a35
+      type: script
+      script: demo/scripts/check_translation.py
+      outputs:
+        verdict: "stdout"
+      input:
+        upstream_output: "${nodes.draft.output}"
+        language: "${item.value}"
+
+    fix:
+      uuid: c6e1f4a9-2d78-4b35-9f60-a8b3d5e7c142
+      type: script
+      script: echo "fixed"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output:
+          from: "${nodes.check.verdict}"
+          when: "nodes.check.verdict == 'refused'"
+
+    record:
+      uuid: 3a9e5c17-8b4d-4f62-a0c1-d7f2e6b8941a
+      type: script
+      script: echo "recorded"
+      outputs:
+        output: "stdout"
+      input:
+        verdict: "${nodes.check.verdict}"
+        repaired: "${nodes.fix.output}"
+
+    sync:
+      uuid: e4b8d2a6-5f13-4c79-8a20-b6d1f9c3e570
+      type: merge
+      input:
+        upstream_output: "${nodes.record.output}"
+
+    report:
+      uuid: 7c2f5a90-d4e1-4b86-93a7-1e8c6b0d4f29
+      type: script
+      script: echo "[fan-out-item-runs] every item finished"
+      input:
+        upstream_output: "${nodes.sync.output}"

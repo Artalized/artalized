@@ -1,0 +1,24 @@
+# E2E scenario for the reference optional-instruction-files construct
+# (example-optional-instruction-files).
+#
+# Defining construct: `optional_instruction_files` on an
+# `agent_environment: isolated` pipeline, with one present and one absent
+# entry. Under the mock binding the pipeline must pass startup validation
+# despite the absent file and run to completion.
+name: Reference — optional instruction files in an isolated environment
+description: >
+  Triggers example-optional-instruction-files under the mock profile and
+  asserts the agent node and the run complete although one declared optional
+  file is absent.
+pipeline: reference:pipelines/example-optional-instruction-files.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: step
+      state: completed
+      timeout_s: 60
+
+  - wait_run_state:
+      state: completed

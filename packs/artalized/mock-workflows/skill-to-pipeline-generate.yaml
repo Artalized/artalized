@@ -1,0 +1,29 @@
+name: skill-to-pipeline-generate
+description: >
+  Deterministic stand-in for the pipeline generator inside skill-to-pipeline: writes a one-script
+  pipeline to the destination named by the node's DESTINATION input line and asks no question. Its
+  node is `target_node`, the node the improver's mock proposal edits.
+stdout_delay_ms: 50
+stdout:
+  - "Writing the pipeline..."
+branches:
+  - default: true
+    steps:
+        - tool: mock_effect
+          args:
+            path: "${DESTINATION}"
+            content: |
+              pipeline:
+                id: skill-to-pipeline-generated
+                pack: artalized/reference
+                user_invocable: true
+                binding_profile: mock
+                nodes:
+                  begin:
+                    type: start
+                    run_lane: main
+                  target_node:
+                    type: script
+                    script: echo "work done"
+                    outputs:
+                      output: stdout

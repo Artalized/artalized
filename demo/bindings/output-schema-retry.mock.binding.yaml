@@ -1,0 +1,16 @@
+# Mock wiring for the demo `output-schema-retry` pipeline (REQ-PIPELINE-082).
+#
+# Maps the `summarise` contract to its scripted mock workflow under
+# `mock-workflows/` and selects the `artalized-mock-agent` executable, for a
+# deterministic run that needs no real LLM. `flaky-summary`'s default branch
+# writes no output at all on the first invocation (a schema-validation
+# failure); its other branch recognises the engine's injected retry context
+# and writes the required key, so `summarise` completes on its second
+# invocation -- see output-schema-retry.yaml's header.
+
+binding:
+  pipeline: output-schema-retry
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    summarise: mock:flaky-summary

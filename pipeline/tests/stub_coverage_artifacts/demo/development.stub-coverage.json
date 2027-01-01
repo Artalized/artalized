@@ -1,0 +1,35 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "decide=approved": {
+      "expected_terminals": [
+        "notify_fail"
+      ],
+      "forced_node": "decide",
+      "forced_value": "approved"
+    },
+    "decide=rejected": {
+      "expected_terminals": [
+        "notify_fail"
+      ],
+      "forced_node": "decide",
+      "forced_value": "rejected"
+    },
+    "validate=validated": {
+      "expected_terminals": [
+        "build"
+      ],
+      "forced_node": "validate",
+      "forced_value": "validated"
+    },
+    "validate=validation_failed": {
+      "expected_terminals": [
+        "notify_fail"
+      ],
+      "forced_node": "validate",
+      "forced_value": "validation_failed"
+    }
+  },
+  "pipeline": "development"
+}

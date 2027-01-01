@@ -1,0 +1,52 @@
+# Copyright 2026 Dennis Logghe
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Reference pack example — minimal `prompt:` field on a `type: agent` node in isolation.
+#
+# Demonstrates the inline-prompt form of `type: agent` nodes. A `prompt:` field
+# carries the agent's instructions directly in the pipeline YAML, replacing the
+# `contract:` + workflow-pack skill indirection. The prompt string undergoes the
+# same `${...}` variable resolution as `input:` values, so upstream outputs and
+# pipeline variables can be embedded naturally.
+#
+# `binding_profile: mock` keeps out-of-the-box demo runs on the scripted mock
+# workflow (no real LLM required); in a live binding the resolved prompt string
+# is passed to the configured AI tool as its `-p` argument.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-inline-prompt
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: an agent node with an inline prompt.'
+  keywords:
+    - reference
+    - example
+    - prompt
+    - agent
+  binding_profile: mock
+
+  nodes:
+    begin:
+      uuid: d4e7f102-3a9c-4b56-8e23-7c1f0a5b2d98
+      type: start
+      run_lane: main
+
+    summarise:
+      uuid: e5f80213-4bad-5c67-9f34-8d2a1b6c3e09
+      type: agent
+      prompt: "Summarise the following input in exactly one sentence: ${nodes.begin.output}"
+      input:
+        upstream_output: "${nodes.begin.output}"

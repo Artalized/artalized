@@ -1,0 +1,15 @@
+# Production wiring for the example `example-batch` pipeline.
+#
+# Under `ai_tool: claude` the batch-mode node is sent as one request of a
+# Message Batches job, which needs a single-shot credential in the server
+# environment (ARTALIZED_MESSAGES_API_KEY, else ANTHROPIC_API_KEY); startup
+# refuses `batch: true` without one. The contract resolves to a
+# `acme:<name>` workflow that the reference pack does not ship; the demo
+# drives the pipeline through the `mock` profile.
+
+binding:
+  pipeline: example-batch
+  profile: default
+  ai_tool: claude
+  resolve:
+    example-batch-translate: acme:example-batch-translate

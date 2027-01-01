@@ -1,0 +1,10 @@
+# Mock wiring for the `pipeline-supervisor` pipeline: the classifier runs from its scripted mock
+# workflow so a supervised demo or reference run yields a deterministic classification with no
+# live LLM.
+
+binding:
+  pipeline: pipeline-supervisor
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve:
+    pipeline-supervisor-classify: mock:pipeline-supervisor-classify

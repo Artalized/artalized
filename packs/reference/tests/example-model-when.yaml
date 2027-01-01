@@ -1,0 +1,17 @@
+# E2E scenario for the reference `model_when:` construct (example-model-when).
+name: Reference — a model chosen by an earlier node
+description: >
+  Triggers example-model-when under the mock profile and asserts the node whose
+  model is conditional passes startup validation and completes.
+pipeline: reference:pipelines/example-model-when.yaml
+agent: mock
+steps:
+  - trigger:
+
+  - wait_state:
+      node: review
+      state: completed
+      timeout_s: 60
+
+  - wait_run_state:
+      state: completed

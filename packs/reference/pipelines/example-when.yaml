@@ -1,0 +1,67 @@
+# Reference pack example — declarative `when` gate with skip-and-prune (REQ-PIPELINE-021).
+#
+# Demonstrates gating a node on a single expression evaluated once at pipeline
+# startup against `.artalized/config.json`. A falsy gate marks the node — and
+# every transitive downstream descendant — as `skipped`; edges are not
+# re-routed.
+#
+# Topology:
+#
+#   [start:begin] ──► [always] ──► [optional] ──► [after_optional]
+#
+# Behaviour (with the demo config's `enable_optional_stage: false`):
+#   1. [begin]          — manual trigger entry point
+#   2. [always]         — no gate, always runs
+#   3. [optional]       — gated on `config.enable_optional_stage == true`; the
+#                         demo config sets it false, so this node is skipped
+#   4. [after_optional] — downstream of [optional]; pruned along with it
+#
+# Flip `enable_optional_stage` to `true` in the workspace's
+# `.artalized/config.json` and both [optional] and [after_optional] run.
+#
+# Nodes used:
+#   start   — manual trigger entry point
+#   script  — deterministic processing; [optional] carries the `when` gate
+
+pipeline:
+  id: example-when
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a when gate with skip-and-prune.'
+  keywords:
+    - reference
+    - example
+    - when
+    - gate
+
+  nodes:
+    begin:
+      uuid: 81dae0f8-6f94-4934-93a7-c59a0c211493
+      type: start
+      run_lane: main
+
+    always:
+      uuid: 45d99161-2f20-4f4f-9ca8-2c2ee4390b46
+      type: script
+      script: echo "[example-when] this node always runs"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    optional:
+      uuid: 6feddeec-909f-48c0-9a3c-d2c121cf41f2
+      type: script
+      when: config.enable_optional_stage == true
+      script: echo "[example-when] optional stage — runs only when enabled"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.always.output}"
+
+    after_optional:
+      uuid: 4a244a4c-eaf7-4c2b-8d9f-c8778c258c10
+      type: script
+      script: echo "[example-when] downstream of the optional stage — pruned with it"
+      input:
+        upstream_output: "${nodes.optional.output}"

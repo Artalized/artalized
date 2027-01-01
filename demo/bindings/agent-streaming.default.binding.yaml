@@ -1,0 +1,15 @@
+# Production wiring for the demo `agent-streaming` pipeline.
+#
+# Maps the `narrate` contract to a real workflow under `acme:<name>` and
+# selects the `claude` tool with `streaming: true`, so a live deployment invokes
+# the tool with the streaming output format and surfaces incremental
+# reasoning/tool-call output in the run monitor. The demo drives the pipeline via
+# the `mock` profile.
+
+binding:
+  pipeline: agent-streaming
+  profile: default
+  ai_tool: claude
+  streaming: true
+  resolve:
+    narrate: acme:narrate

@@ -1,0 +1,11 @@
+{
+  "name": "deep-audit-summary",
+  "input": "text",
+  "output": {
+    "summary": {
+      "type": "string"
+    }
+  },
+  "description": "Summarises its input in one sentence and returns it in the final message (output_delivery: final_message) -- the one agent node of the deep-audit-target demo pipeline (REQ-PIPELINE-152).",
+  "tools": []
+}

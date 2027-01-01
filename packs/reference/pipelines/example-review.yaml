@@ -1,0 +1,82 @@
+# Reference pack example — `review` node and the `produces:` output contract
+# in isolation (REQ-PIPELINE-051).
+#
+# Demonstrates:
+#   - `produces:` (AC-001): `draft` declares an in-band payload only;
+#     `apply_change` declares both an in-band summary AND a declared
+#     out-of-band side-effect path, so the review surface has something to
+#     show for each channel.
+#   - `type: review` (AC-003/AC-004): `gate` pauses for a human approve/reject
+#     decision on `apply_change`'s output. Approving routes `apply_change`'s
+#     output downstream to `announce`; rejecting re-runs `apply_change` with
+#     the human's feedback injected via `ARTALIZED_ADDITIONAL_CONTEXT` and
+#     re-opens a fresh review turn on the revised output.
+#
+# This pipeline is part of the reference pack (artalized/reference).
+
+pipeline:
+  id: example-review
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a review gate with a produces contract.'
+  keywords:
+    - reference
+    - example
+    - review
+    - approve
+    - gate
+
+  nodes:
+    begin:
+      uuid: b1c52cd1-a0ab-48bf-af9f-4cf9f3263995
+      type: start
+      run_lane: main
+
+    draft:
+      outputs:
+        output: "stdout"
+      uuid: ac666e3f-1485-4a2f-a934-f57877ebe6a3
+      type: script
+      label: "Draft a summary"
+      script: 'echo "draft summary of the change"'
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    apply_change:
+      outputs:
+        output: "stdout"
+      uuid: 7a08bc24-f624-4970-8512-1e35d3dfb14e
+      type: script
+      label: "Apply the change"
+      # Round-trips ARTALIZED_ADDITIONAL_CONTEXT so a rejection's feedback is
+      # visible in the revised output on re-run (AC-004).
+      script: |
+        if [ -n "$ARTALIZED_ADDITIONAL_CONTEXT" ]; then
+          printf "revised change, feedback applied: %s" "$ARTALIZED_ADDITIONAL_CONTEXT"
+        else
+          printf "applied change v1"
+        fi
+      input:
+        upstream_output: "${nodes.draft.output}"
+      # AC-001: an in-band summary plus a declared out-of-band side-effect
+      # path — the file this node's shell command would touch in a real
+      # workflow. Declared, not computed, per the resolved Open Question #2.
+      produces:
+        in_band: true
+        out_of_band:
+          - "src/example_module.py"
+
+    gate:
+      uuid: f4eab11e-d10d-4b90-8240-55d5acc9f2c9
+      type: review
+      label: "Review the applied change"
+      input:
+        subject: "${nodes.apply_change.output}"
+
+    announce:
+      uuid: b5c59ad3-746f-4f20-abae-a975629722d3
+      type: script
+      label: "Announce the approved change"
+      script: 'echo "approved: $(cat)"'
+      input:
+        upstream_output: "${nodes.gate.output}"

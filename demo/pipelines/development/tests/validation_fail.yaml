@@ -1,0 +1,42 @@
+name: Validation Failure
+description: >
+  Triggers the pipeline with an input that causes the validate script to exit
+  non-zero (the FAIL_VALIDATE sentinel). Asserts that notify_fail completes
+  and sub_check is never entered. Uses the input-driven failure mechanism
+  documented in doc/demo.md (REQ-PLATFORM-018 OQ-003).
+agent: mock
+steps:
+  - trigger:
+      inputs:
+        project_description: "FAIL_VALIDATE"
+        approval_gate: "Yes"
+
+  - wait_state:
+      node: describe
+      state: hitl_needed
+      timeout_s: 30
+
+  - hitl_send:
+      node: describe
+      message: "FAIL_VALIDATE"
+
+  - hitl_accept:
+      node: describe
+
+  - wait_state:
+      node: validate
+      state: completed
+      timeout_s: 30
+
+  - wait_state:
+      node: notify_fail
+      state: completed
+      timeout_s: 30
+
+  - assert_output:
+      node: notify_fail
+      contains: "notify"
+
+  - assert_state:
+      node: sub_check
+      state: not_started

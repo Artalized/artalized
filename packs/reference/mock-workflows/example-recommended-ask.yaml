@@ -1,0 +1,26 @@
+name: example-recommended-ask
+description: >
+  Interactive agent scenario for the reference pack. Calls the human_input MCP tool
+  twice: the first turn states a recommended answer with its reason (the gate reports
+  it through `artalized runs status --json` and `runs answer --recommended` takes it),
+  the second turn states none. Then calls write_output with the declared
+  processed_output key.
+stdout_delay_ms: 50
+stdout:
+  - "Starting conversation..."
+branches:
+  - default: true
+    steps:
+      - tool: human_input
+        args:
+          prompt: "Which region should it run in?"
+          choices: ["eu-west", "us-east"]
+          recommended: "eu-west"
+          recommended_reason: "It is closest to the users who asked for this release."
+      - tool: human_input
+        args:
+          prompt: "Anything to add before it ships?"
+      - tool: write_output
+        args:
+          name: "processed_output"
+          value: "Shipped with note: ${human_response}."

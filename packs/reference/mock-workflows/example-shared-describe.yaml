@@ -1,0 +1,17 @@
+name: example-shared-describe
+description: >
+  Minimal workflow scenario for the reference pack. Calls write_output with
+  the declared description key -- the MCP-backed typed-output capture path
+  (REQ-PIPELINE-033) the engine collects and validates against the
+  binding-resolved contract at node exit. First node of the shared-session
+  chain (example-shared-session); the next node resumes this session.
+stdout_delay_ms: 50
+stdout:
+  - "Describing input..."
+branches:
+  - default: true
+    steps:
+      - tool: write_output
+        args:
+          name: "description"
+          value: "Description of: ${input_preview}"

@@ -1,0 +1,94 @@
+# Example prefab — the `publish_branch` and `fetch_origin` node capabilities in isolation.
+#
+# A sandboxed node cannot push over an SSH remote: it binds no SSH configuration, key or
+# agent. A `script` node therefore asks the engine to publish for it. The engine, running
+# outside the sandbox, relays the transfer to the origin URL it read from the workspace's
+# git configuration before the run's first node started, so no key, agent socket or
+# ~/.ssh directory ever enters the node's sandbox.
+#
+# Two nodes run the same publish and differ only in what they declared:
+#   * `granted` declares `capabilities.publish_branch` for one branch and publishes it.
+#   * `undeclared` declares nothing and attempts the same kind of push; the engine refuses it
+#     with a message naming the node, the remote and the missing declaration.
+# `verify` declares `capabilities.fetch_origin` (read-only) and lists the origin's branches:
+# only the granted branch arrived.
+#
+# The origin is a local bare repository that the demo setup (demo/setup.sh) configures as the
+# demo workspace's `origin`, so the pipeline needs no network. The real SSH path is covered
+# by pipeline/tests/test_git_publish_sandbox.py.
+#
+# The declaration is a request, never a grant: operator policy narrows it
+# (`ARTALIZED_NODE_CAPABILITY_PUBLISH_BRANCH=deny` withholds it, and the `granted` node is then
+# refused exactly like `undeclared`, without its YAML changing).
+
+pipeline:
+  id: example-publish-branch
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: publishing one branch through the engine git broker.'
+  keywords:
+    - reference
+    - example
+    - capabilities
+    - publish_branch
+    - fetch_origin
+    - git
+
+  nodes:
+    begin:
+      uuid: 357d889a-12a1-41a2-9362-9745e9975115
+      type: start
+      run_lane: main
+
+    granted:
+      uuid: 77dd9b7f-8a14-4074-a82d-2dc6aafa9bae
+      type: script
+      script: |
+        # Build a commit without touching the checked-out branch. It continues the branch
+        # already on the origin, so a re-run is a fast-forward and needs no force.
+        export GIT_AUTHOR_NAME=reference GIT_AUTHOR_EMAIL=reference@example.invalid
+        export GIT_COMMITTER_NAME=reference GIT_COMMITTER_EMAIL=reference@example.invalid
+        parent=""
+        if git fetch -q origin reference-publish-branch 2>/dev/null; then parent="-p FETCH_HEAD"; fi
+        commit=$(git commit-tree $parent -m "reference publish_branch demo" "$(git mktree </dev/null)")
+        git push -q origin "$commit:refs/heads/reference-publish-branch"
+        echo "[granted] published reference-publish-branch"
+      capabilities:
+        publish_branch:
+          branch: reference-publish-branch
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    undeclared:
+      uuid: f7a328ca-f7cb-4fa9-9929-fefdaac2cd68
+      type: script
+      script: |
+        export GIT_AUTHOR_NAME=reference GIT_AUTHOR_EMAIL=reference@example.invalid
+        export GIT_COMMITTER_NAME=reference GIT_COMMITTER_EMAIL=reference@example.invalid
+        commit=$(git commit-tree -m "reference undeclared publish" "$(git mktree </dev/null)")
+        if message=$(git push -q origin "$commit:refs/heads/reference-undeclared-branch" 2>&1); then
+          echo "[undeclared] UNEXPECTED: the push was accepted"
+        else
+          reason=$(printf '%s\n' "$message" | grep -m1 'may not use remote' | sed 's/^.*remote error: //')
+          echo "[undeclared] refused: ${reason:-the push failed}"
+        fi
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    verify:
+      uuid: 5b6753f9-e2a6-4113-9db5-d2bc647364dc
+      type: script
+      label: List the origin branches
+      result: true
+      script: |
+        heads=$(git ls-remote --heads origin | awk '{print $2}' | sort | tr '\n' ' ')
+        echo "[verify] origin heads: ${heads}"
+      capabilities:
+        fetch_origin: true
+      input:
+        granted_probe: "${nodes.granted.output}"
+        undeclared_probe: "${nodes.undeclared.output}"

@@ -1,0 +1,107 @@
+# Artalized native pack -- the run auditor (REQ-PIPELINE-107).
+#
+# Deep audit (REQ-PIPELINE-152): judges chosen nodes of a pipeline, one branch per
+# node across its recorded executions. Only an approved plan starts it: the server
+# builds the work list from the plan the user approved, starts this pipeline as a run
+# of its own under a spend cap (so its token cost never enters an audited run's totals
+# and never exceeds the approved cap), and ingests the verdicts. Nothing in an audited
+# run is re-executed.
+#
+# An approved audit-patch plan (REQ-PIPELINE-109) starts it too, to judge the replay
+# samples of a patch. An item is then one side of one replayed execution, and its
+# verdicts are stored on the patch only, never as verdicts of the node's definition.
+#
+# Topology:
+#
+#   [begin] -> [items:script] -> [audit_fan_out:fan-out] -> [audit_item:agent] -> [sync:merge]
+#
+# [items] prints the `audit_items_file` (or inline `audit_items`) JSON array unchanged; the dynamic
+# fan-out takes one branch per array element. An element is one node with its definition, its prompt or
+# script sources, the chosen executions with their recorded evidence, and the scopes to judge; the
+# agent returns one verdict per listed scope.
+#
+# Handbook choices (doc/pipeline-authoring.md):
+# - Node type selection: `script` for the deterministic hand-off, `agent` for the
+#   judgement; no `agent_router` node because nothing here picks a branch.
+# - Node granularity: all scopes of one node are packed into one agent session.
+#   They judge the same definition, sources and evidence and need no output of each
+#   other, so one session loads them once instead of once per scope (the packing rule
+#   of the session-splitting measurement, REQ-PIPELINE-087 rule 1).
+# - Fan-out boundaries: nodes are independent, need isolation from each other, and
+#   each node's audit cost has to be measured on its own, so one branch per node. The
+#   cost of a branch is the node's measured cost; it is never apportioned across the
+#   scopes or executions it judged.
+# - Session mode: `context: fresh` (the default) -- a verdict must not see a
+#   sibling node's transcript.
+# - Model tier: `sonnet`, judgement work.
+# - Agent session context: the engine's isolated environment applies (no
+#   `agent_environment` declaration needed), `interpolate_inputs` embeds the item
+#   into the prompt, and the contract declares no tools.
+# - Output delivery: `final_message` -- the verdicts are a short list of small
+#   structured values and need no tool to produce them.
+#
+# `user_invocable: false`: the server starts it, never a person from the launcher.
+# The server runs it under the audited run's binding profile; both `default` and
+# `mock` exist, and no pipeline-level `binding_profile` is set.
+
+pipeline:
+  id: run-auditor
+  pack: artalized/artalized
+  user_invocable: false
+
+  inputs:
+    audit_items_file:
+      type: text
+      label: "Audit items file (path of a JSON array, one object per node to judge)"
+      source: external
+      # The server passes the work list as a file: a resolved script input over 16 KiB gets no
+      # environment variable (REQ-BUG-032) and a real audit's work list is far larger than that.
+      default: ""
+
+    audit_items:
+      type: text
+      label: "Audit items (the same JSON array given inline, for small hand-run lists)"
+      source: external
+      default: ""
+
+  nodes:
+    begin:
+      uuid: 0c6117a1-22f4-472b-962f-5c7bff8e4a72
+      type: start
+      run_lane: main
+
+    items:
+      uuid: feefeebf-d3c3-4ac2-97f8-bebdb0b0ea63
+      type: script
+      label: "Hand the audit items to the fan-out"
+      script: "artalized:nodes/run-auditor/scripts/emit_items.py"
+      input:
+        upstream_output: "${nodes.begin.output}"
+        audit_items_file: "${pipeline.audit_items_file}"
+        audit_items: "${pipeline.audit_items}"
+
+    audit_fan_out:
+      uuid: 1c4cbbb8-8e8f-4ff0-a4e1-434537822226
+      type: fan-out
+      dynamic: true
+      policy: partial_success
+      input:
+        upstream_output: "${nodes.items.output}"
+
+    audit_item:
+      uuid: 387623f2-8b94-4238-9df8-c3f0c696653c
+      type: agent
+      contract: run-auditor-verdict
+      label: "Audit one node across its executions"
+      model: sonnet
+      output_delivery: final_message
+      interpolate_inputs: true
+      input:
+        upstream_output: "${nodes.audit_fan_out.output}"
+        item: "${item.value}"
+
+    sync:
+      uuid: daa29e78-a8b9-4838-9467-12230ccc109c
+      type: merge
+      input:
+        upstream_output: "${nodes.audit_item.output}"

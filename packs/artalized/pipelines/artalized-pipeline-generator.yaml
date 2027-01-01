@@ -1,0 +1,43 @@
+# Artalized native prefab — pipeline authoring assistant.
+#
+# The agent's brief is authored by *this* repository under `packs/artalized/sources/`.
+# As a self-contained node bundle it runs wherever the pack is installed, with no
+# framework deployment involved at all.
+
+pipeline:
+  id: artalized-pipeline-generator
+  pack: artalized/artalized
+  user_invocable: true
+  description: Design and generate a new pipeline through a gated discuss-propose-generate conversation.
+  keywords:
+    - create pipeline
+    - new pipeline
+    - design pipeline
+    - pipeline generator
+
+  inputs:
+    request:
+      type: text
+      label: "What the pipeline should do (optional)"
+      source: external
+      # Empty is a normal start: the conversation then opens with that question.
+      default: ""
+
+  nodes:
+    begin:
+      uuid: 9a6eb4f9-f6d1-4f0e-8b7c-e158b3ff9198
+      type: start
+      run_lane: main
+
+    generate:
+      uuid: 9676c65d-f1ca-4630-a8b6-973800848181
+      type: agent
+      interactive: true
+      contract: artalized-pipeline-generator
+      label: "Design pipeline"
+      # The session reads the pack's schema and handbook by their absolute paths and writes the
+      # approved pipeline with its scripts. A declared set is pre-allowed (doc/nodes/agent.md);
+      # without it the AI tool refuses the writes, and nobody can grant them to this session.
+      tools: [Read, Write, Edit, Bash]
+      input:
+        text: "${pipeline.request}"

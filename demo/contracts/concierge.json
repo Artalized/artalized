@@ -1,0 +1,14 @@
+{
+  "name": "concierge",
+  "input": "text",
+  "output": {
+    "trip_plan": {
+      "type": "string"
+    }
+  },
+  "description": "Interactive travel-concierge agent. Asks the human for a destination and trip dates via the human_input tool (a multi-turn dialogue), then writes a short trip plan reflecting their answers. Demonstrates the engine-shipped human_input built-in (REQ-PIPELINE-048).",
+  "tools": [
+    "human_input",
+    "write_output"
+  ]
+}

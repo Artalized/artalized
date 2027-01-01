@@ -1,0 +1,39 @@
+{
+  "name": "improver-evaluate",
+  "input": {
+    "precheck": {
+      "type": "string"
+    },
+    "evidence_path": {
+      "type": "string"
+    },
+    "skill_purpose": {
+      "type": "string"
+    },
+    "exercise": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "high_level_verdict": {
+      "type": "string"
+    },
+    "high_level_reason": {
+      "type": "string"
+    },
+    "effects": {
+      "type": "string"
+    },
+    "overall": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "description": "Pipeline improver blind evaluation agent (REQ-PLATFORM-061): judges from the evidence bundle at evidence_path whether the variant still achieves the skill's stated purpose along the exercise's run (high_level_verdict achieved|degraded|not_evaluated) and marks every confirmed behaviour-inventory effect present|missing|changed and every variant-only effect extra (effects, a JSON list of {id, status, evidence}). overall is ok|degraded|not_evaluated; reason names each offending effect id. Deliberately takes no proposal input (change summary, rationale, category, diff): it sees outcomes, never intent. precheck is a deterministic starting line the agent may overrule with evidence.",
+  "tools": [
+    "read_input",
+    "write_output"
+  ]
+}

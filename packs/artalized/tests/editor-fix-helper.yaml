@@ -1,0 +1,25 @@
+# E2E scenario for the Editor Fix Helper (REQ-UI-104).
+#
+# The demo harness cannot answer the review gate, so this proves registration
+# and the refusal path only: triggering with an empty target_path must fail
+# `stage` and the run must reach `failed`. error_class and target_path are
+# required inputs, so the trigger supplies both (target_path empty); a trigger
+# omitting either is refused by the server before any run starts. The happy path, cancel, edit and
+# re-validation behaviour are proven by
+# `pipeline/tests/test_editor_fix_helper_e2e.py`.
+name: Artalized — Editor Fix Helper (stage refusal, empty target)
+description: >
+  Triggers editor-fix-helper under the mock profile with an empty
+  target_path and asserts stage refuses and the run fails.
+pipeline: artalized:pipelines/editor-fix-helper.yaml
+agent: mock
+steps:
+  - trigger:
+      inputs:
+        error_class: schema_validation
+        error_message: "Schema validation failed: demo"
+        target_path: ""
+
+  - wait_run_state:
+      state: failed
+      timeout_s: 30

@@ -1,0 +1,47 @@
+# Demo pipeline -- source of an incident for an escalation consumer.
+#
+# The pipeline itself is deliberately minimal: a script node fails terminally,
+# so the engine records an incident exactly as in incident-store. What this
+# scenario demonstrates lives OUTSIDE the pipeline: a consumer of the public
+# incidents.list / incident_created contract (an extension ships one) reads
+# that incident and hands it to its own feedback workflow, recording
+# incident_key -> tracker reference so it is escalated exactly once.
+#
+# Topology:
+#
+#   [main] ──► [prepare] ──► [flaky_deploy]
+#
+# Behaviour:
+#   1. [main]         — manual trigger entry point (no inputs required)
+#   2. [prepare]      — always succeeds
+#   3. [flaky_deploy] — exits 2 with diagnostic stderr; terminal failure, so an
+#                       incident is recorded
+
+pipeline:
+  id: incident-escalation
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: e906a075-b044-4f3f-8164-15d45127929b
+      type: start
+      run_lane: main
+
+    prepare:
+      uuid: 164ce36c-2d1d-4da9-a577-b6e29d21cfc3
+      type: script
+      script: echo "[incident-escalation] prepare — always succeeds"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    flaky_deploy:
+      uuid: d0e5b72a-3d00-4542-8ba2-3d89d8dec38b
+      type: script
+      script: demo/scripts/crash.py
+      input:
+        upstream_output: "${nodes.prepare.output}"
+      outputs:
+        output: "stdout"

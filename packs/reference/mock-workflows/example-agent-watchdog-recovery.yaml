@@ -1,0 +1,15 @@
+name: example-agent-watchdog-recovery
+description: >
+  Agent Watchdog recovery scenario for the reference pack's
+  example-agent-watchdog pipeline. Signals high confidence so the engine
+  trusts the repaired output and the deploy node completes with the
+  recovered-with-synthetic-output marker.
+stdout:
+  - "repaired deploy output"
+branches:
+  - default: true
+    steps:
+      - tool: signal_confidence
+        args:
+          score: 0.9
+          reasoning: "Deterministic reference example: always recover."

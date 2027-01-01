@@ -1,0 +1,68 @@
+# Reference pack example — activatable watch node (REQ-PIPELINE-009).
+#
+# Demonstrates arming a watchdog after a setup phase rather than at
+# registration. The watch node has an incoming edge, making it dormant at
+# registration and activated only when traversal reaches it during a run.
+#
+# Topology:
+#
+#   [start:run] ──► [setup] ──► [watch:guard:git.commit] ──► [post-arm]
+#
+# Behaviour:
+#   1. [start] — manual trigger, begins the run
+#   2. [setup] — runs preparatory logic (simulated with a script)
+#   3. [watch:guard] — activatable: dormant at registration, armed when this
+#      run reaches it; does not block the run
+#   4. [post-arm] — executes immediately after the watch is armed,
+#      demonstrating that activation is non-blocking (AC-003)
+#
+# Nodes used:
+#   start   — manual trigger entry point
+#   script  — deterministic processing (setup, post-arm)
+#   watch   — activatable watchdog gate (guard); fires run-lane runs on git.commit
+
+pipeline:
+  id: conditional-watchdog-demo
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: an activatable watch node.'
+  keywords:
+    - reference
+    - example
+    - watch
+    - conditional
+
+  nodes:
+    run:
+      uuid: 57235a2d-7b73-4ef4-b861-6e04cc460ad0
+      name: 'Start #1'
+      type: start
+      run_lane: run
+
+    setup:
+      uuid: 4a3d08c8-50c2-4489-8980-e96eb23c5484
+      name: 'Script #2'
+      type: script
+      script: demo/scripts/setup.py
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.run.output}"
+
+    guard:
+      uuid: 5215210f-5b1e-4579-935e-7d94ae171335
+      name: 'Watch #3'
+      type: watch
+      run_lane: guard
+      condition:
+        type: git.commit
+      input:
+        upstream_output: "${nodes.setup.output}"
+
+    post_arm:
+      uuid: 10f2192d-8251-4284-81bf-976d90cc6754
+      name: 'Script #4'
+      type: script
+      script: demo/scripts/post_arm.py
+      input:
+        upstream_output: "${nodes.guard.output}"

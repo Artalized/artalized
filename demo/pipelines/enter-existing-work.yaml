@@ -1,0 +1,35 @@
+# Demo: starting a run from work that already exists (REQ-PIPELINE-136).
+#
+# The pipeline declares a `state_probe:` script that looks for a notes file written outside any
+# run. With the file present, `artalized run enter-existing-work` is refused as `work_exists`;
+# `artalized run enter-existing-work --enter` assumes `research` (it executes nothing) and starts
+# the run at `report`; `--fresh` starts at `research` anyway. The pipeline has no agent node and
+# declares no `binding_profile`, so it runs without an LLM.
+# See doc/demo.md, section `enter-existing-work`, for the walkthrough.
+
+pipeline:
+  id: enter-existing-work
+  pack: artalized/demo
+  user_invocable: true
+  state_probe:
+    script: demo/scripts/enter_demo_probe.py
+
+  nodes:
+    research:
+      uuid: 3b8d6f10-52a7-4c2e-9d41-7e0a8c15b9f3
+      type: script
+      label: Research
+      command: "printf 'notes_path=.artalized/enter-demo/notes.txt\n'"
+      outputs:
+        notes_path:
+          type: string
+
+    report:
+      uuid: c47e2a91-0d5b-4f68-a3c2-18b6d9e07f54
+      type: script
+      label: Report
+      script: echo "[enter-existing-work] report built from $ARTALIZED_INPUT_notes_path"
+      input:
+        notes_path: "${nodes.research.notes_path}"
+      outputs:
+        output: stdout

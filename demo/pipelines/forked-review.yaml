@@ -1,0 +1,82 @@
+# Demo scenario — review a change from several angles by forking one prepared
+# session (REQ-PIPELINE-083).
+#
+#   main --> prepare --> angles (fan-out: correctness, tests) --> review --> collect --> verdict
+#                   \__________________ fork ____________________/                          |
+#                    \________________________________ fork _________________________________/
+#
+# `prepare` loads the change once. Every `review` branch and the `verdict`
+# fork `prepare`'s session: they start with everything it built, from the
+# prompt cache, instead of each rediscovering it in a cold session -- and
+# because a fork never extends its base, the branches cannot see or disturb
+# each other. The whole run is `agent_environment: isolated`, and every agent
+# node declares the one tool it needs. See doc/demo.md and the reference
+# pack's example-fork-session for the constructs in isolation.
+#
+# REQ-PIPELINE-090: this is also the token-economics demo. The mock agent
+# reports no token usage, so after a run finishes,
+# `demo/scripts/seed_token_economics.py --latest` writes the ledger a real
+# `claude` run would have produced (two models, a cold start, a cache miss on
+# the first fork, cache hits after it, and `prepare`'s per-turn timeline) --
+# see the "Token economics" section of doc/demo.md.
+
+pipeline:
+  id: forked-review
+  pack: artalized/demo
+  binding_profile: mock
+  user_invocable: true
+  agent_environment: isolated
+
+  nodes:
+    main:
+      uuid: b1bfd4ff-9b80-498d-82ab-35d932e86648
+      type: start
+      run_lane: main
+
+    prepare:
+      uuid: 90e88e51-eb62-4e51-9d51-272ecc4da4dd
+      type: agent
+      contract: analyse
+      label: "Load the change once"
+      tools: [Read]
+      input:
+        text: "${nodes.main.output}"
+
+    angles:
+      uuid: 8bc09973-04c1-46ba-b44c-8ad994a02963
+      type: fan-out
+      items:
+        - correctness
+        - tests
+      input:
+        upstream_output: "${nodes.prepare.output}"
+
+    review:
+      uuid: faa6100b-aebc-49fa-963f-7192fe5a2bb3
+      type: agent
+      contract: narrate
+      label: "Review one angle (forks prepare)"
+      context: fork
+      base_session: prepare
+      tools: [Read]
+      input:
+        text: "${nodes.angles.output}"
+        angle: "${item.value}"
+
+    collect:
+      uuid: 27478620-9d46-48a4-98ce-e8e4892acfdb
+      type: merge
+      input:
+        upstream_output: "${nodes.review.output}"
+
+    verdict:
+      uuid: ced3bf56-1190-48ff-bd5f-f2813192fd31
+      type: agent
+      contract: narrate
+      label: "Verdict (forks prepare)"
+      context: fork
+      base_session: prepare
+      tools: [Read]
+      result: true
+      input:
+        text: "${nodes.collect.output}"

@@ -1,0 +1,74 @@
+# Demo pipeline — native incident store for terminal failures.
+#
+# End-to-end scenario for the incident store: a script node fails terminally
+# (non-zero exit with no return-code routing), and the engine automatically
+# records an incident in the shared SQLite state store at the moment of
+# failure. Re-failing identically within the SAME run (a resume via
+# --run-id, or a retry/fan-out construct) deduplicates into one incident
+# whose occurrence count climbs instead of producing clone records; a fresh
+# trigger is a new run and opens its own incident.
+#
+# Topology:
+#
+#   [main] ──► [prepare] ──► [flaky_deploy] ──► [announce]
+#
+# Behaviour:
+#   1. [main]         — manual trigger entry point
+#   2. [prepare]      — always succeeds, proves the run started normally
+#   3. [flaky_deploy] — exits 2 with diagnostic stderr; no outputs routing, so
+#                       the failure is terminal and an incident is recorded.
+#                       REQ-PIPELINE-072: it declares an `outputs:` schema it
+#                       never gets the chance to produce, so the composed
+#                       failed-node diagnostic shows a concrete "declared,
+#                       never observed" fact instead of an empty contract.
+#   4. [announce]     — downstream of the failure; never runs
+#
+# Inspect the backlog headlessly:
+#   pipeline/.venv/bin/artalized-engine incidents --db ~/.artalized/state.db
+# or in the UI: open the run monitor, select the failed node, and review the
+# Incidents block (occurrence count, resolved state, Resolve action) and the
+# Declared Contract block (REQ-PIPELINE-072: declared output vs. what was
+# actually observed, plus the node's granted-capability boundary) in the
+# failure detail.
+
+pipeline:
+  id: incident-store
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 3f6f1f0a-9f5b-4f0e-8a3c-1d2e4b5a6c7d
+      type: start
+      run_lane: main
+
+    prepare:
+      uuid: 5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+      type: script
+      script: echo "[incident-store] prepare — always succeeds"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.main.output}"
+
+    flaky_deploy:
+      uuid: 7c9d8e7f-6a5b-4c3d-9e2f-1a0b9c8d7e6f
+      type: script
+      script: demo/scripts/crash.py
+      input:
+        upstream_output: "${nodes.prepare.output}"
+      # REQ-PIPELINE-072: a declared output the node never gets the chance to
+      # produce (it exits 2 before writing anything), so the composed
+      # failed-node diagnostic has a concrete "declared, not produced" fact
+      # to show alongside the incident.
+      outputs:
+        output: "stdout"
+        deploy_status:
+          type: string
+
+    announce:
+      uuid: 9e8f7a6b-5c4d-4e3f-8a2b-1c0d9e8f7a6b
+      type: script
+      script: echo "[incident-store] announce — unreachable past the failure"
+      input:
+        upstream_output: "${nodes.flaky_deploy.output}"

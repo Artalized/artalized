@@ -1,0 +1,96 @@
+# Demo pipeline — actionable failure reasons, and routed exits that are not failures.
+#
+# Two script nodes exit non-zero in the same run. They look identical from the
+# outside; the difference is whether the node declares return-code routing for
+# the code it exits with:
+#
+#   1. [precheck]  — exits 1 WITH an `outputs:` map covering it. The exit is
+#                    deliberate control flow: the node completes, no failure
+#                    reason is recorded, and traversal follows the mapped edge.
+#   2. [deploy]    — exits 2 with NO routing. The exit is terminal: the node
+#                    goes `failed`, and the engine records the node's captured
+#                    stderr in `node_runs.failure_reason` so the operator sees
+#                    the real cause instead of a generic `subprocess_died`.
+#
+# The run's own `failure_reason` names the failing node and its reason, and the
+# run carries `failure_kind: node_failure` — the machine-readable
+# classification that distinguishes a runtime node failure from a pipeline that
+# refused to start (`configuration_error`) or a crash that produced no output
+# at all (`subprocess_died`).
+#
+# Topology:
+#
+#                              ┌─(ready)───► [publish]        (never runs)
+#   [main] ──► [precheck] ─────┤
+#                              └─(blocked)─► [deploy] ──► [announce]
+#                                             exits 2, unrouted
+#
+# Behaviour:
+#   1. [main]     — manual trigger entry point
+#   2. [precheck] — exits 1, routed to `blocked`; NOT a failure. The run
+#                   continues down the blocked edge; the `ready` edge is not
+#                   taken, so [publish] never runs
+#   3. [deploy]   — exits 2, unrouted; terminal failure carrying its stderr
+#   4. [announce] — downstream of the failure; never runs
+#
+# Inspect headlessly:
+#   sqlite3 ~/.artalized/state.db \
+#     "SELECT status, failure_kind, failure_reason FROM runs ORDER BY start_timestamp DESC LIMIT 1;"
+#   sqlite3 ~/.artalized/state.db \
+#     "SELECT node_id, status, failure_reason FROM node_runs WHERE run_id = '<run>';"
+
+pipeline:
+  id: failure-reasons
+  pack: artalized/demo
+  user_invocable: true
+
+  nodes:
+    main:
+      uuid: 2b4c6d8e-0a1b-4c3d-9e5f-6a7b8c9d0e1f
+      type: start
+      run_lane: main
+
+    precheck:
+      uuid: 3c5d7e9f-1b2c-4d4e-8f6a-7b8c9d0e1f2a
+      type: script
+      script: demo/scripts/routed_exit.py
+      input:
+        upstream_output: "${nodes.main.output}"
+      # Exit 1 is mapped, so it is a routed branch rather than a failure. The
+      # node completes and `node_runs.failure_reason` stays empty.
+      outputs:
+        mode: return_code
+        map:
+          "0": ready
+          "1": blocked
+
+    publish:
+      uuid: 6f8a0b2c-4e5f-4a7b-9c9d-0e1f2a3b4c5d
+      type: script
+      script: echo "[failure-reasons] publish — the ready branch was not taken"
+      # Consumes the `ready` channel. precheck always exits 1, so this edge is
+      # never traversed; it exists to show that the routed exit selected the
+      # OTHER branch rather than failing the node.
+      input:
+        upstream_output: "${nodes.precheck.ready}"
+
+    deploy:
+      uuid: 4d6e8f0a-2c3d-4e5f-9a7b-8c9d0e1f2a3b
+      type: script
+      script: demo/scripts/crash.py
+      # `outputs.output: "stdout"` only satisfies `announce`'s downstream
+      # reference to this node (REQ-PIPELINE-034 AC-010) — it plays no part in
+      # the failure path below: no `mode:` routing is declared, so the
+      # non-zero exit matches nothing and stays terminal; the captured stderr
+      # becomes the node's failure reason exactly as before.
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.precheck.blocked}"
+
+    announce:
+      uuid: 5e7f9a1b-3d4e-4f6a-8b8c-9d0e1f2a3b4c
+      type: script
+      script: echo "[failure-reasons] announce — unreachable past the failure"
+      input:
+        upstream_output: "${nodes.deploy.output}"

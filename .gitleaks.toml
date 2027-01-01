@@ -1,0 +1,39 @@
+# Secret-scanner configuration for the tree to be published (REQ-SECURITY-009).
+# Run through scripts/scan_secrets.py, which stages exactly the published file set.
+title = "Artalized publication scan"
+
+[extend]
+useDefault = true
+
+# Reviewed false positives: placeholder values inside server tests (a redaction
+# fixture and a synthetic UUID). Each entry is pinned to one file and one value.
+[[allowlists]]
+description = "Reviewed placeholder test values"
+condition = "AND"
+paths = ['''server/tests/test_runner\.py''', '''server/tests/test_run_monitor\.py''']
+regexes = ['''ghp_abcdef123''', '''7b7c5f5a-8d9e-0f1a-4b2c-3d4e5f6a7b8c''']
+
+# Recorded assistant streams: the public identifier of an API message, not a credential.
+[[allowlists]]
+description = "API message ids in recorded streams"
+condition = "AND"
+paths = ['''pipeline/tests/fixtures/turn_ledger/[a-z]+\.stream\.jsonl''']
+regexes = ['''msg_[0-9A-Za-z]{24}''']
+
+# Reviewed false positives: made-up execution keys, a redaction fixture and an incident hash.
+[[allowlists]]
+description = "Reviewed synthetic keys in tests and wire fixtures"
+condition = "AND"
+paths = [
+    '''pipeline/tests/test_fan_out_concurrency\.py''',
+    '''pipeline/tests/test_entry_plan_engine\.py''',
+    '''server/tests/test_repair_run_real_server_e2e\.py''',
+    '''server/artalized_server/wire_fixtures/supervision_wire\.json''',
+]
+regexes = [
+    '''a2d94b67-31c8-4e5f-8b7a-6d1f0e93c2a4''',
+    '''7c0e5d18-92af-4b36-a4c7-3e8b1f2d6a95''',
+    '''sk-abcdefghijklmnop1234567890''',
+    '''857eafa5-af2d-4e7a-9ab1-d4b155e9fdcd''',
+    '''92491a881bfb681437e5087c8b0f80cf8377f19e5396d94eac9458e083a2faa4''',
+]

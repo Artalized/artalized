@@ -1,0 +1,254 @@
+name: CI
+
+# Foundational per-PR quality gate: the full Python test matrix (one job per component), on every
+# pull request targeting master. The Flutter client lives in its own repository, which runs its
+# checks from a local script, not here.
+#
+# This workflow only ever runs on GitHub-hosted `ubuntu-latest` runners -- it has no Windows or
+# macOS jobs, so there is nothing here that `act` (or any local runner) cannot execute; a future
+# workflow that adds a Windows/macOS job must call that out explicitly rather than let it be
+# silently skipped locally.
+#
+# The one suite deliberately excluded from the pull_request jobs is
+# server/tests/integration/test_mcp_e2e.py: it spawns the real Claude Code CLI against a live
+# model, so routine PRs would otherwise incur LLM API cost on every push. That suite runs only on
+# the nightly schedule or via manual workflow_dispatch (run_llm_e2e: true), never on a PR.
+#
+# A standalone `repository-hygiene` job also runs on every PR, independent of the test matrix:
+# it scans tracked files for git conflict markers and reports failures even when the test jobs
+# are skipped or fail.
+#
+# Coverage gate (REQ-CI-003): the pipeline/server/cli/mock matrix legs run their tests through
+# scripts/coverage_gate.py and upload coverage data; the downstream `coverage-gate` job combines
+# it, writes the total and per-component summary to the job summary and fails below the floor in
+# coverage-threshold.json.
+# The static-analysis gate (REQ-CI-002) runs as a further standalone job, `python-lint`
+# (ruff check, ruff format --check and mypy per Python component). Like `repository-hygiene` it
+# carries no `needs:` -- independent of the test matrix -- and is
+# not a required status check (REQ-CI-001 AC-004 keeps that deferred). Each step is literally the
+# command developers run locally; see doc/test.md.
+# A further standalone `dco-signoff` job (REQ-CI-006) checks every pull request commit for a DCO
+# Signed-off-by trailer with scripts/check-dco.py.
+# The overlap check (REQ-SECURITY-020) runs as two jobs: `overlap-inputs` reports whether its
+# secrets are present, and `overlap-check` compares the published tree. Without the secrets, for
+# example in a fork pull request, the second job is skipped and never shown as passed.
+
+on:
+  pull_request:
+    branches: [master]
+  schedule:
+    # 03:00 UTC nightly run of the LLM-dependent MCP e2e suite only.
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      run_llm_e2e:
+        description: "Run only the nightly live-LLM suites (the MCP e2e suite) instead of the standard matrix"
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
+    name: Python tests (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component:
+          [
+            pipeline,
+            server,
+            cli,
+            mock,
+            tests/scripts,
+          ]
+    steps:
+      - uses: actions/checkout@v4
+
+      # REQ-PLATFORM-070: the checkout step the dev setup runs too. It reads the `checkout`
+      # entries of .artalized/dependencies.json and clones each referenced repository at its
+      # pinned revision; actions/checkout cannot do that for a private repository at a path
+      # outside $GITHUB_WORKSPACE. A no-op while the workspace references no pack.
+      - name: Check out referenced packs at their pinned revisions
+        env:
+          REFERENCED_PACKS_TOKEN: ${{ secrets.REFERENCED_PACKS_TOKEN }}
+        run: python3 scripts/checkout-referenced-packs.py
+
+      - name: Install bubblewrap (extension sandbox; required by artalized_pipeline tests that start pipelines)
+        run: |
+          sudo apt-get update && sudo apt-get install -y bubblewrap
+          # Ubuntu 24.04 (the ubuntu-latest runner image) restricts unprivileged user
+          # namespaces via AppArmor by default, which bubblewrap needs to build its
+          # sandbox; without this, bwrap is installed but fails at runtime with
+          # "cannot build a sandbox on this host ... kernel denies unprivileged user
+          # namespaces". Matches bwrap's own suggested remediation.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
+
+      - name: Install uv
+        # Pinned to the exact release: astral-sh/setup-uv does not currently publish a
+        # floating major-version tag past v7, even though v10.0.1 is its latest release.
+        uses: astral-sh/setup-uv@v10.0.1
+        with:
+          enable-cache: true
+
+      - name: uv sync
+        working-directory: ${{ matrix.component }}
+        run: uv sync
+
+      - name: Run tests with coverage (four product components; server excludes the live-LLM MCP e2e suite)
+        if: contains(fromJSON('["pipeline","server","cli","mock"]'), matrix.component)
+        run: python3 scripts/coverage_gate.py run ${{ matrix.component }}
+
+      - name: Upload coverage data
+        if: always() && contains(fromJSON('["pipeline","server","cli","mock"]'), matrix.component)
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-data-${{ matrix.component }}
+          path: .coverage-data/.coverage.${{ matrix.component }}
+          include-hidden-files: true
+          if-no-files-found: error
+
+      - name: uv run pytest (test-only targets, uncounted for coverage)
+        if: ${{ !contains(fromJSON('["pipeline","server","cli","mock"]'), matrix.component) }}
+        working-directory: ${{ matrix.component }}
+        run: uv run pytest
+
+  # Combines the per-component coverage data, publishes the Markdown summary to the job summary
+  # and fails when the combined total is below coverage-threshold.json. Runs locally under `act`.
+  coverage-gate:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
+    name: Coverage gate
+    needs: python-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.1
+        with:
+          enable-cache: true
+
+      - name: uv sync
+        working-directory: mock
+        run: uv sync
+
+      - name: Download coverage data
+        uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-data-*
+          merge-multiple: true
+          path: .coverage-data
+
+      - name: Combine, summarize and gate
+        run: python3 scripts/coverage_gate.py report --data-dir .coverage-data --summary "$GITHUB_STEP_SUMMARY"
+
+  python-lint:
+    # Independent of the test matrix (no `needs:`). Every step is the exact local command:
+    # `uv sync` + `uv run` resolve the same locked ruff/mypy pins a developer gets, with the
+    # shared root ruff.toml / mypy.ini. The format and mypy steps run even when an earlier step
+    # failed so one run reports every violated check; any failing step fails the job.
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
+    name: Python lint (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: server
+            package: artalized_server
+          - component: pipeline
+            package: artalized_pipeline
+          - component: cli
+            package: artalized_cli
+          - component: mock
+            package: artalized_mock
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.1
+        with:
+          enable-cache: true
+
+      - name: uv sync
+        working-directory: ${{ matrix.component }}
+        run: uv sync
+
+      - name: uv run ruff check
+        working-directory: ${{ matrix.component }}
+        run: uv run ruff check .
+
+      - name: uv run ruff format --check
+        if: ${{ !cancelled() }}
+        working-directory: ${{ matrix.component }}
+        run: uv run ruff format --check .
+
+      - name: uv run mypy
+        if: ${{ !cancelled() }}
+        working-directory: ${{ matrix.component }}
+        run: uv run mypy ${{ matrix.package }}
+  repository-hygiene:
+    # Deliberately independent of the test matrix: no `needs:`, so a hygiene failure is
+    # reported even when the test jobs are skipped or fail. See doc/test.md for the local commands.
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
+    name: Repository hygiene (conflict markers)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan tracked files for git conflict markers
+        run: python3 scripts/check-conflict-markers.py
+
+      - name: Check that tracked Markdown links resolve to tracked content
+        run: python3 scripts/check-markdown-links.py
+
+  dco-signoff:
+    # REQ-CI-006: every commit the pull request adds carries a DCO Signed-off-by trailer
+    # (CONTRIBUTING.md). Standalone like `repository-hygiene`: no `needs:`, so it reports
+    # even when the test jobs fail. The full history is fetched so the base..head range
+    # resolves. Making it a required status check waits on REQ-CI-005 enabling CI.
+    if: github.event_name == 'pull_request'
+    name: DCO sign-off
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check every pull request commit for a Signed-off-by trailer
+        run: python3 scripts/check-dco.py "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+
+  mcp-e2e-live-llm:
+    # Never triggered by pull_request -- nightly schedule or explicit manual dispatch only.
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e == 'true')
+    name: MCP e2e (live LLM, nightly/manual only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # REQ-PLATFORM-070: the checkout step the dev setup runs too. It reads the `checkout`
+      # entries of .artalized/dependencies.json and clones each referenced repository at its
+      # pinned revision; actions/checkout cannot do that for a private repository at a path
+      # outside $GITHUB_WORKSPACE. A no-op while the workspace references no pack.
+      - name: Check out referenced packs at their pinned revisions
+        env:
+          REFERENCED_PACKS_TOKEN: ${{ secrets.REFERENCED_PACKS_TOKEN }}
+        run: python3 scripts/checkout-referenced-packs.py
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.1
+        with:
+          enable-cache: true
+
+      - name: uv sync
+        working-directory: server
+        run: uv sync
+
+      - name: uv run pytest (live LLM MCP e2e suite)
+        working-directory: server
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ARTALIZED_RUN_REAL_MODEL_E2E: "1"
+        run: uv run pytest tests/integration/test_mcp_e2e.py

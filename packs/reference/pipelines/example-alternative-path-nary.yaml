@@ -1,0 +1,119 @@
+# Reference pack example — an n-ary mutually-exclusive region (REQ-EXTENSION-039).
+#
+# Demonstrates the `alternative_path` construct's general shape once lifted
+# past its old two-arm ceiling (D-002): an `agent_router` mode selector reading one
+# launch input, three-or-more arms wired off the selector's own named
+# branch channels (`${nodes.<selector>.<key>}`), and a `converge` merge that
+# rejoins them into a single downstream position. Contrast `example-agent-router.yaml`
+# (exactly two branches, no merge afterwards -- the two arms are each a
+# dead end) and `example-merge.yaml` (a fan-out's merge, not an exclusive
+# region's). `binding_profile: mock` so it runs out of the box with no real
+# LLM, matching every sibling under this directory.
+#
+# Topology:
+#
+#   [start:begin] ──► [mode] (agent_router, 3 branch keys) ──┬──► [alpha_branch] ──┐
+#                                                       ├──► [beta_branch]  ─┼──► [join] (merge)
+#                                                       └──► [gamma_branch] ─┘
+#
+# Behaviour:
+#   1. [begin]        — manual trigger entry point
+#   2. [mode]          — agent_router node; reads the `MODE` launch input
+#                        (`${pipeline.mode}`), routes to exactly one of
+#                        'alpha'/'beta'/'gamma'
+#   3. [alpha_branch]  — runs only when [mode] routed to 'alpha'
+#   4. [beta_branch]   — runs only when [mode] routed to 'beta'
+#   5. [gamma_branch]  — runs only when [mode] routed to 'gamma'
+#   6. [join]          — `converge` merge over all three arms; fires once,
+#                        on whichever arm actually ran
+#
+# Reachability: the `mode` launch input's value IS the arm key (D-002's
+# mock-anchoring shape -- see `mock-workflows/example-alternative-path-nary-mode.yaml`).
+# Trigger with `mode: alpha` / `mode: beta` / `mode: gamma` (or omit it --
+# the declared default is `alpha`) to exercise each arm in turn; exactly one
+# of [alpha_branch]/[beta_branch]/[gamma_branch] completes per run, and the
+# other two are suppressed (branch suppression, not the `when:`-gate's hard
+# error), the same "one arm resolves" definition every alternative-path
+# region carries.
+#
+# Nodes used:
+#   start   — manual trigger entry point
+#   agent_router — the mode selector; a generator-shaped hand-authored contract
+#   script  — deterministic per-arm processing
+#   merge   — closes the region back into a single downstream position
+
+pipeline:
+  id: example-alternative-path-nary
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: an n-ary mutually exclusive path region.'
+  keywords:
+    - reference
+    - example
+    - alternative path
+    - branching
+  binding_profile: mock
+
+  inputs:
+    mode:
+      type: choice
+      label: "Mode"
+      source: external
+      default: "alpha"
+      choices:
+        - alpha
+        - beta
+        - gamma
+
+  nodes:
+    begin:
+      uuid: 6dad5690-6a66-5830-b1cb-667d7e73b9bd
+      type: start
+      run_lane: main
+
+    mode:
+      uuid: 1e7590d4-3b54-5c54-bce0-ef972a9ef920
+      type: agent_router
+      contract: example-alternative-path-nary-mode
+      additional_context: >-
+        The run's MODE input was ${pipeline.mode}. Reply with exactly one
+        branch key: 'alpha', 'beta', 'gamma'.
+      input:
+        upstream_output: "${nodes.begin.output}"
+        mode: "${pipeline.mode}"
+
+    alpha_branch:
+      uuid: 7ed5dedf-fd38-5401-ac31-adc183a5abc7
+      type: script
+      script: echo "[example-alternative-path-nary] alpha_branch — the 'alpha' arm ran"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.mode.alpha}"
+
+    beta_branch:
+      uuid: 0508fe17-aa2a-5d96-ab3e-afa7593ae816
+      type: script
+      script: echo "[example-alternative-path-nary] beta_branch — the 'beta' arm ran"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.mode.beta}"
+
+    gamma_branch:
+      uuid: ffbfbad7-b7c2-54bd-aa2d-519fa109eb56
+      type: script
+      script: echo "[example-alternative-path-nary] gamma_branch — the 'gamma' arm ran"
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.mode.gamma}"
+
+    join:
+      uuid: ab3733b3-9965-57dd-97fe-459bdd5e1be8
+      type: merge
+      converge:
+        - alpha_branch.output
+        - beta_branch.output
+        - gamma_branch.output
+      result: true

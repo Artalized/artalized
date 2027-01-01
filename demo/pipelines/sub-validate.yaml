@@ -1,0 +1,90 @@
+# Demo sub-pipeline — invoked by the 'sub-check' pipeline node in development.yaml.
+# Demonstrates nested pipeline execution (REQ-PIPELINE-010) and the subpipeline
+# I/O boundary (REQ-PIPELINE-030).
+#
+# Topology:
+#
+#   [check]
+#
+# Nodes used:
+#   script  — simulated static analysis step (validate.py)
+#
+# I/O boundary:
+#   The parent's `${pipeline.*}` and `${nodes.*}` are NOT visible here. Every
+#   value this pipeline reads through `${pipeline.<key>}` comes from exactly one
+#   of three places: its own `variables:` block (`analyser`), a value the call
+#   site bound explicitly (`analysis`, `environment`), or a call-site default for
+#   an optional parameter (`strictness`). Note `environment` in particular: the
+#   parent declares a variable by that name, but it reaches this pipeline only
+#   because the call site passes it. Registration rejects the pair when a
+#   declared parameter goes unsatisfied, so it can never fail mid-run.
+#
+#   In return, the `outputs:` block below declares the one value the parent may
+#   read back — as `${nodes.sub_check.verdict}`. Every other key in this
+#   pipeline's run scope stays private to the sub-run.
+#
+#   What the boundary does NOT isolate is the run itself. These nodes belong to
+#   the parent's run: their live output streams to the same run-monitor
+#   subscribers, and a trigger-time `binding_profile` override selects the same
+#   profile here as in the parent. That propagation is validated at the PARENT's
+#   startup, so a subpipeline with no binding for the active profile refuses the
+#   run before anything executes rather than failing mid-run. No
+#   `binding_profile:` is declared below, so absent an override this pipeline
+#   resolves `default` on its own — which needs no binding file at all today
+#   because it declares no agent nodes.
+
+pipeline:
+  id: sub-validate
+  pack: artalized/demo
+  # user_invocable (REQ-PIPELINE-016): false marks this as a subpipeline-only
+  # config; UI launchers hide it by default (REQ-UI-014). The flag does not
+  # gate invocation -- development.yaml's pipeline-type node invokes it
+  # normally and the user-facing trigger_pipeline API would also accept it.
+  user_invocable: false
+
+  # Private to this sub-run: the parent neither supplies nor sees this value.
+  variables:
+    analyser: "static-analysis"
+
+  # The parameter surface the caller fills. Declaring them keeps this pipeline
+  # registerable on its own; when it runs as a subpipeline the call site
+  # supplies the values instead of a launcher form. None carries a `default:`,
+  # so `sub-check` must bind all three -- which it does, `strictness` through
+  # the longhand `{default: ...}` optional form.
+  inputs:
+    analysis:
+      type: text
+      label: "Analysis output to validate"
+      source: external
+    environment:
+      type: text
+      label: "Deployment environment"
+      source: external
+    strictness:
+      type: text
+      label: "Validation strictness"
+      source: external
+
+  # The subpipeline's return contract. Declaring zero entries would be equally
+  # valid — a fire-and-forget subpipeline simply returns nothing to its caller.
+  outputs:
+    verdict:
+      type: string
+      value: "${nodes.check.output}"
+
+  nodes:
+    check:
+      uuid: 041a2454-b520-4e52-b704-641205abfeb6
+      type: script
+      script: demo/scripts/validate.py
+      outputs:
+        output: "stdout"
+      # The resolved values arrive on stdin as a JSON map. `analysis` is bound
+      # by the call site to the parent's analyse-node output; `strictness` falls
+      # back to the call site's declared default; `analyser` is this pipeline's
+      # own variable.
+      input:
+        analysis: "${pipeline.analysis}"
+        environment: "${pipeline.environment}"
+        strictness: "${pipeline.strictness}"
+        analyser: "${pipeline.analyser}"

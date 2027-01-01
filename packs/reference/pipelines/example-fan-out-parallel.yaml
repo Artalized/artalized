@@ -1,0 +1,73 @@
+# Reference pack example -- a parallel fan-out whose branches run at the same time.
+#
+# Isolates the fan-out `max_parallel` field:
+#
+#   - `concurrency: parallel` (the default) starts the branches concurrently, up to
+#     `max_parallel` at once; the platform default is ARTALIZED_MAX_FAN_OUT_PARALLEL (4).
+#     Here `max_parallel: 2` lets both items run together.
+#   - Each branch's interior `step` node prints a start epoch timestamp, sleeps briefly and
+#     prints an end epoch timestamp, so the two intervals can be compared.
+#   - The aggregated `spans` output keeps item order; `report` reads it after the merge
+#     barrier and prints the intervals, which overlap when the branches ran concurrently.
+#   - `policy: fail_fast` (the default): the first failed branch cancels its running
+#     siblings and leaves unstarted branches `not_started`. Under `partial_success` every
+#     branch runs to a terminal state.
+#   - Branches that share a checkout or file must declare `concurrency: sequential`
+#     instead (see example-fan-out-sequential).
+
+pipeline:
+  id: example-fan-out-parallel
+  pack: artalized/reference
+  user_invocable: true
+  description: 'Reference example: a parallel fan-out runs its branches concurrently, bounded by max_parallel.'
+  keywords:
+    - reference
+    - example
+    - fan-out
+    - parallel
+
+  nodes:
+    begin:
+      uuid: 5f3a1c2e-7b44-4d0e-9a51-0c6e2b8d4f10
+      type: start
+      run_lane: main
+
+    steps:
+      uuid: a2d94b67-31c8-4e5f-8b7a-6d1f0e93c2a4
+      type: fan-out
+      items:
+        - left
+        - right
+      concurrency: parallel
+      max_parallel: 2
+      policy: fail_fast
+      outputs:
+        spans: "${nodes.step.output}[]"
+      input:
+        upstream_output: "${nodes.begin.output}"
+
+    step:
+      uuid: 7c0e5d18-92af-4b36-a4c7-3e8b1f2d6a95
+      type: script
+      script: |
+        python3 -c 'import sys, json, time; d = json.load(sys.stdin); t0 = time.time(); time.sleep(1.5); print(d.get("branch", "?") + " " + repr(t0) + " " + repr(time.time()))'
+      outputs:
+        output: "stdout"
+      input:
+        upstream_output: "${nodes.steps.output}"
+        branch: "${item.value}"
+
+    sync:
+      uuid: e6b3f9a0-48d1-4c27-b05e-9a7d2c1f8b63
+      type: merge
+      input:
+        upstream_output: "${nodes.step.output}"
+
+    report:
+      uuid: 1d8f4e72-b5a3-4906-8c2d-f07a9e3b5c41
+      type: script
+      script: |
+        python3 -c 'import sys, json; d = json.load(sys.stdin); s = d.get("spans", []); s = json.loads(s) if isinstance(s, str) else s; r = [(json.loads(x)["output"] if isinstance(x, str) else x["output"]).split() for x in s]; o = len(r) == 2 and float(r[0][1]) < float(r[1][2]) and float(r[1][1]) < float(r[0][2]); print("[example-fan-out-parallel] intervals: " + "; ".join(n + " " + a + ".." + b for n, a, b in r) + " overlap=" + str(o))'
+      input:
+        upstream_output: "${nodes.sync.output}"
+        spans: "${nodes.steps.spans}"

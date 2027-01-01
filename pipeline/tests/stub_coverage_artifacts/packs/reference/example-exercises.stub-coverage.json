@@ -1,0 +1,21 @@
+{
+  "fanout_overrides": {},
+  "non_derivable_fanouts": [],
+  "paths": {
+    "route=escalate": {
+      "expected_terminals": [
+        "escalate_handler"
+      ],
+      "forced_node": "route",
+      "forced_value": "escalate"
+    },
+    "route=standard": {
+      "expected_terminals": [
+        "standard_handler"
+      ],
+      "forced_node": "route",
+      "forced_value": "standard"
+    }
+  },
+  "pipeline": "example-exercises"
+}

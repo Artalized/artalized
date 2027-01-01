@@ -1,0 +1,10 @@
+# Mock binding for the reference `example-working-directory` pipeline.
+#
+# The inline-prompt agent node declares no contract, so no `resolve:` entries are needed;
+# `ai_tool` selects the scripted mock agent so the pipeline runs without a real LLM.
+
+binding:
+  pipeline: example-working-directory
+  profile: mock
+  ai_tool: artalized-mock-agent
+  resolve: {}
