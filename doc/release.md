@@ -14,7 +14,45 @@ The first-party Flutter client is not part of a platform release. It lives in it
 repository under the same license, carries its own version, and is released from that
 repository. A platform release neither builds nor links to it.
 
+## Starting a release
+
+Run the workflow [Start a release](../.github/workflows/start-release.yml) from the Actions page of
+the repository, on `master`. It chooses the next version from the commits since the last release:
+
+| Commits since the last release | Before 1.0 | From 1.0 on |
+|---|---|---|
+| a breaking change (`feat!:` or a `BREAKING CHANGE:` footer) | minor | major |
+| `feat:` | minor | minor |
+| `fix:` or `perf:`, or only an `## Unreleased` changelog section | patch | patch |
+| nothing of these | refused | refused |
+
+`bump` overrules that choice. The title of a pull request becomes the commit subject, so the title
+decides. The release notes are the `## Unreleased` section of `CHANGELOG.md`; when there is none, the
+workflow writes one from the `feat:`, `fix:` and `perf:` subjects. A breaking change is refused until
+that section describes it under `### Breaking Changes`.
+
+| `mode` | What it does |
+|---|---|
+| `preview` | Shows the version, the commits and the release notes. Changes nothing. |
+| `test-release` | Pushes only a `vX.Y.ZrcN` tag, which goes to TestPyPI. `master` stays as it is. |
+| `release` | Pushes the release commit to `master`, with its `vX.Y.Z` tag. |
+
+The last two need a passed CI run on the commit. The tag starts the release workflow below, and
+nothing is published before its approval. `python3 scripts/start-release.py --mode preview` shows
+the same on your own machine.
+
+### The key that may push to master
+
+`master` takes changes by pull request only, for administrators too. The release commit is the one
+exception. The workflow pushes it with a deploy key that is a secret of the environment
+`release-start`, and only runs on `master` can use that environment. The key cannot delete `master`
+or rewrite its history. The workflow's own `GITHUB_TOKEN` would not do, because a tag pushed with it
+starts no other workflow.
+
 ## Cutting a release
+
+[Starting a release](#starting-a-release) does steps 1 and 3 for you. By hand, the release commit
+reaches `master` through a pull request.
 
 Pushing a `vX.Y.Z` tag produces the release (REQ-PLATFORM-056). Pushing a `vX.Y.ZrcN` tag
 (REQ-PLATFORM-079) produces a release candidate that is published to TestPyPI only. These are the
@@ -45,11 +83,11 @@ only release tags.
    publishes to a loopback substitute, verifies the install, and then reverts the stamp. Without the
    inputs of the overlap check it still runs, and says at the end that the check did not run.
 
-3. **Commit and tag.** Commit the bump and the stamp, push the commit, then push the tag:
+3. **Commit and tag.** Commit the bump and the stamp, merge the pull request, then tag the merged
+   commit:
 
    ```bash
-   git commit -am "chore(release): v X.Y.Z"
-   git push
+   git commit -sam "chore(release): vX.Y.Z"
    git tag vX.Y.Z && git push origin vX.Y.Z
    ```
 

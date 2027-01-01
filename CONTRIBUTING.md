@@ -13,7 +13,8 @@ reproducible bugs and concrete feature requests in issues. Report a vulnerabilit
 4. Commit with `git commit -s`.
 5. Open a pull request against `master`, with a title of the form `<type>(<scope>): <description>`.
 
-Keep a pull request to one change: it is merged as one commit that carries its title.
+Keep a pull request to one change: it is merged as one commit that carries its title, and the
+type in that title (`feat`, `fix`) decides the next version.
 
 The `-s` adds a `Signed-off-by` line with your name and email, which certifies the
 [Developer Certificate of Origin](https://developercertificate.org): you wrote the change or may
@@ -29,6 +30,7 @@ has its own environment, which `uv run` sets up. Run the tests of every componen
 (cd server && uv run pytest)
 (cd pipeline && uv run pytest)
 (cd cli && uv run pytest)
+(cd mock && uv run pytest)
 (cd tests/scripts && uv run pytest)
 ```
 

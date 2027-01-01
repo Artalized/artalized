@@ -1,0 +1,87 @@
+name: Start a release
+
+# The one workflow that may push to master. It is started by hand, chooses the next version from the
+# commits since the last release, and pushes the release commit and its tag (scripts/start-release.py).
+# The tag then starts release.yml, which waits for the approval of the `release` environment before it
+# publishes. Nothing here publishes.
+#
+#   preview       shows the version and the release notes, and changes nothing
+#   test-release  pushes only a vX.Y.ZrcN tag, which goes to TestPyPI; master stays as it is
+#   release       pushes the release commit to master, with its vX.Y.Z tag
+#
+# The push uses a deploy key, for two reasons: the pull request rule of master lets that key through,
+# and a tag pushed with the workflow's own GITHUB_TOKEN would not start release.yml. The key is a
+# secret of the environment `release-start`, which only runs on master can use. See doc/release.md,
+# "The key that may push to master".
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "What to do"
+        type: choice
+        options: [preview, test-release, release]
+        default: preview
+      bump:
+        description: "Version part to raise (auto: the commits decide)"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: start-release
+  cancel-in-progress: false
+
+env:
+  MODE: ${{ inputs.mode }}
+  BUMP: ${{ inputs.bump }}
+
+jobs:
+  plan:
+    name: Choose the version
+    if: github.repository == 'Artalized/artalized' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To read the result of CI on this commit.
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Show the next version and its notes
+        run: python3 scripts/start-release.py --mode preview --bump "$BUMP"
+      - name: CI passed on this commit
+        if: inputs.mode != 'preview'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count)
+          if [ "$passed" = "0" ]; then
+            echo "::error::CI has not passed on $GITHUB_SHA. Wait for it, or fix it, and start again."
+            exit 1
+          fi
+
+  push:
+    name: Push the release commit and tag
+    needs: plan
+    if: inputs.mode != 'preview'
+    runs-on: ubuntu-latest
+    environment: release-start
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Commit, tag and push
+        run: python3 scripts/start-release.py --mode "$MODE" --bump "$BUMP" --push
