@@ -1,7 +1,7 @@
 {
   "name": "reference",
   "description": "One minimal pipeline per node construct, plus example lines of work and a generator, run on scripted mock workflows.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "supported_artalized_version": ">=0.1.0, <0.2.0",
   "requires": [
     "node.group"

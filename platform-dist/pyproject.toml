@@ -7,7 +7,7 @@
 # the union of their console scripts (tests/scripts/test_platform_dist.py pins both).
 [project]
 name = "artalized"
-version = "0.1.0"
+version = "0.1.1"
 # The strictest component floor (cli/pyproject.toml explains the argparse fixes it needs).
 requires-python = ">=3.12.7"
 description = "Artalized: orchestrate AI agents through configurable pipelines -- server, engine and CLI"

@@ -1,6 +1,6 @@
 [project]
 name = "artalized-cli"
-version = "0.1.0"
+version = "0.1.1"
 license = "Apache-2.0"
 # The `run` subcommand's argument parser combines a required positional
 # ("name"), a mutually exclusive optional group ("-d/--attach"), and a
