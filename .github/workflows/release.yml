@@ -30,9 +30,9 @@ name: Release
 # as public.
 #
 # The changelog stamp is a pre-tag step (`scripts/release.py --version X.Y.Z
-# --stamp-changelog`, committed before tagging; start-release.yml does it), so this workflow only verifies it and
-# never pushes to any branch. The full test matrix is not re-run here: ci.yml gates the
-# tagged commit, hence --skip-tests below.
+# --stamp-changelog`, committed before tagging; start-release.yml does it), so this workflow only
+# verifies it and never pushes to any branch. The full test matrix is not re-run here: the verify
+# job waits for ci.yml on the tagged commit, hence --skip-tests below.
 
 on:
   push:
@@ -46,6 +46,10 @@ jobs:
   verify:
     name: Verify the tag against the version source
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To read the result of CI on this commit.
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -55,6 +59,24 @@ jobs:
         run: python3 scripts/release.py --check
       - name: Tag, changelog stamp and release notes
         run: python3 scripts/release-platform.py --tag "$GITHUB_REF_NAME" --verify-only
+      # The release commit changes the version, which the tests of the commit before it never saw. The
+      # approval is asked only after CI passed on the release commit itself. The commit of a release
+      # candidate is not on master, so CI never runs on it.
+      - name: CI passed on the release commit
+        if: ${{ !contains(github.ref_name, 'rc') }}
+        timeout-minutes: 90
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=""
+          while [[ "$result" != completed* ]]; do
+            [ -z "$result" ] || sleep 60
+            # A call that fails is tried again a minute later, until the time limit of this step.
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"') || result="unknown"
+            echo "CI on $GITHUB_SHA: $result"
+          done
+          [ "$result" = "completed success" ]
 
   publish:
     name: Build distributions, publish to the package index and attach the GitHub Release

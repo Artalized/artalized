@@ -61,6 +61,7 @@ human-readable text only (see spec Notes "Output format").
 import asyncio
 import json
 import os
+import shlex
 import shutil
 import sys
 from argparse import Namespace
@@ -103,7 +104,7 @@ from artalized_pipeline.agent_skill import (
     supervision_skill_path,
 )
 from artalized_pipeline.claude_login_trust import pack_needs_no_login_grant
-from artalized_pipeline.config_root import config_root, default_config_root
+from artalized_pipeline.config_root import config_root, default_config_root, is_external
 from artalized_pipeline.credential_sources import lookup_credential_source
 from artalized_pipeline.engine import (
     PackBuildIdentityReport,
@@ -373,7 +374,14 @@ def _check_deployment_state(workspace_root: Path, running_version: str) -> Check
             True,
             f"{artalized_dir} deployment is valid (version {running_version}).",
         )
-    remediation = f"Run `artalized-engine deploy {workspace_root}` to (re)provision .artalized/."
+    # Without the option the engine would deploy into the repository, not into the project's own root.
+    root_option = (
+        f"--config-root {shlex.quote(str(artalized_dir))} "
+        if is_external(workspace_root, artalized_dir)
+        else ""
+    )
+    command = f"artalized-engine {root_option}deploy {shlex.quote(str(workspace_root))}"
+    remediation = f"Run `{command}` to (re)provision .artalized/."
     reason = f" ({detail})" if detail else ""
     return CheckResult(
         "deployment-state",

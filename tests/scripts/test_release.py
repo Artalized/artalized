@@ -130,6 +130,21 @@ class TestBumpAllDerivesEverythingFromTheSource:
         assert release.read_version_source(repo) == "0.1.0"
 
 
+class TestPackAuthoringTemplate:
+    def test_the_bump_moves_its_range_but_not_its_version(self, tmp_path):
+        repo = _make_fake_release_repo(tmp_path)
+        template = repo / "packs" / "_templates" / "manifest.json"
+        template.parent.mkdir()
+        template.write_text(
+            '{\n  "version": "0.1.0",\n  "supported_artalized_version": ">=0.1.0, <0.2.0"\n}\n', encoding="utf-8"
+        )
+        release.bump_all("0.2.0", repo)
+        assert release.read_pack_version(template) == "0.1.0"
+        assert release.read_pack_range(template) == ">=0.2.0, <0.3.0"
+        release.write_pack_range(template, ">=0.1.0, <0.2.0")
+        assert any(str(template) in line for line in release.find_version_drift(repo))
+
+
 class TestCheckAllInSync:
     def test_passes_when_every_component_agrees(self, tmp_path):
         repo = _make_fake_release_repo(tmp_path)

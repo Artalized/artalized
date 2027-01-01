@@ -76,6 +76,14 @@ def test_verify_job_runs_the_drift_check_and_the_tag_gate() -> None:
     assert 'scripts/release-platform.py --tag "$GITHUB_REF_NAME" --verify-only' in commands
 
 
+def test_a_release_waits_for_ci_on_its_own_commit_before_the_approval_is_asked() -> None:
+    verify = _load("release.yml")["jobs"]["verify"]
+    (gate,) = [step for step in verify["steps"] if "workflows/ci.yml/runs" in step.get("run", "")]
+    assert gate["if"] == "${{ !contains(github.ref_name, 'rc') }}"
+    assert "head_sha=$GITHUB_SHA&event=push" in gate["run"]
+    assert verify["permissions"] == {"contents": "read", "actions": "read"}
+
+
 def test_publish_goes_through_the_release_operation() -> None:
     publish = _load("release.yml")["jobs"]["publish"]
     commands = _step_commands(publish)

@@ -20,13 +20,18 @@ Ask an AI agent to do a job in five steps and it may skip one. Artalized doesn't
 in the same order, every time. Scripts do the routine work without using tokens. Agents write the code and
 make the judgment calls. The job stops where you decide.
 
+Artalized is a small **server** on your own machine that runs these jobs. You control it from the command
+line, or from the [Artalized UI](https://github.com/Artalized/artalized-ui), an **app** that connects to the
+server.
+
 ```bash
 uv tool install artalized
 ```
 
-It runs on **Linux** for now. You need [uv](https://docs.astral.sh/uv/) to install it, and **Claude** for
-the AI steps, with a subscription or an API key. Artalized runs on your own machine, and you use it from the
-command line. There is also an app, the [Artalized UI](https://github.com/Artalized/artalized-ui).
+This installs the server and the command line.
+
+Artalized runs on **Linux** for now. You need [uv](https://docs.astral.sh/uv/) to install it, and **Claude**
+for the AI steps, with a subscription or an API key.
 
 **[Follow the tutorial](https://artalized.com/tutorial)** or see **[all install steps](#quick-start)**.
 

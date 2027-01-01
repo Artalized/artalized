@@ -37,8 +37,9 @@ that section describes it under `### Breaking Changes`.
 | `test-release` | Pushes only a `vX.Y.ZrcN` tag, which goes to TestPyPI. `master` stays as it is. |
 | `release` | Pushes the release commit to `master`, with its `vX.Y.Z` tag. |
 
-The last two need a passed CI run on the commit. The tag starts the release workflow below, and
-nothing is published before its approval. `python3 scripts/start-release.py --mode preview` shows
+The last two need a passed CI run on the commit. The tag starts the release workflow below. For a
+release, that workflow first waits about half an hour for CI on the release commit itself, and asks
+for the approval only when it passed. Nothing is published before that approval. `python3 scripts/start-release.py --mode preview` shows
 the same on your own machine.
 
 ### The key that may push to master

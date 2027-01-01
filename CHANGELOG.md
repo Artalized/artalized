@@ -1,3 +1,9 @@
+## Unreleased
+
+### Fixes
+
+- **Doctor after an upgrade.** For a project that keeps its settings outside the repository, `artalized doctor` now names the command that brings them to the new version.
+
 ## 0.1.1 - 2027-01-01
 
 ### Fixes
