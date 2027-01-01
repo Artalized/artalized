@@ -14,7 +14,10 @@
 
 """The engine runs a confined step's exercises for it, and only what a measurement needs."""
 
+import fcntl
 import json
+import resource
+import socket
 import sys
 import threading
 import time
@@ -178,6 +181,21 @@ class TestBroker:
         assert started.exists()
         assert len(failures) == 1
         assert time.monotonic() - beginning < 40
+
+    def test_a_caller_is_watched_in_a_process_with_many_open_files(self) -> None:
+        high_descriptor = 1100
+        soft_limit, hard_limit = resource.getrlimit(resource.RLIMIT_NOFILE)
+        resource.setrlimit(resource.RLIMIT_NOFILE, (max(soft_limit, 2048), hard_limit))
+        try:
+            caller, accepted = socket.socketpair()
+            with caller, accepted:
+                descriptor = fcntl.fcntl(accepted, fcntl.F_DUPFD_CLOEXEC, high_descriptor)
+                with socket.socket(fileno=descriptor) as connection:
+                    assert not ExerciseBroker._caller_left(connection)
+                    caller.close()
+                    assert ExerciseBroker._caller_left(connection)
+        finally:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (soft_limit, hard_limit))
 
 
 class TestCapability:

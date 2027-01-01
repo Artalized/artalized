@@ -1,8 +1,8 @@
 name: CI
 
-# Foundational per-PR quality gate: the full Python test matrix (one job per component), on every
-# pull request targeting master. The Flutter client lives in its own repository, which runs its
-# checks from a local script, not here.
+# Foundational quality gate: the full Python test matrix (one job per component), on every pull
+# request targeting master and on every push to master. The Flutter client lives in its own
+# repository and is tested there.
 #
 # This workflow only ever runs on GitHub-hosted `ubuntu-latest` runners -- it has no Windows or
 # macOS jobs, so there is nothing here that `act` (or any local runner) cannot execute; a future
@@ -11,8 +11,9 @@ name: CI
 #
 # The one suite deliberately excluded from the pull_request jobs is
 # server/tests/integration/test_mcp_e2e.py: it spawns the real Claude Code CLI against a live
-# model, so routine PRs would otherwise incur LLM API cost on every push. That suite runs only on
-# the nightly schedule or via manual workflow_dispatch (run_llm_e2e: true), never on a PR.
+# model, so routine PRs would otherwise incur LLM API cost on every push. That suite runs only via
+# manual workflow_dispatch (run_llm_e2e: true), or nightly once the repository variable
+# RUN_NIGHTLY_LLM_E2E is 'true'; it needs the secret ANTHROPIC_API_KEY. It never runs on a PR.
 #
 # A standalone `repository-hygiene` job also runs on every PR, independent of the test matrix:
 # it scans tracked files for git conflict markers and reports failures even when the test jobs
@@ -36,8 +37,10 @@ name: CI
 on:
   pull_request:
     branches: [master]
+  push:
+    branches: [master]
   schedule:
-    # 03:00 UTC nightly run of the LLM-dependent MCP e2e suite only.
+    # 03:00 UTC nightly run of the LLM-dependent MCP e2e suite only, skipped unless it is turned on.
     - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
@@ -49,9 +52,15 @@ on:
 permissions:
   contents: read
 
+# A newer commit on a pull request replaces the run of the older one. Every push to master and
+# every nightly or manual run finishes.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   python-tests:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
     name: Python tests (${{ matrix.component }})
     runs-on: ubuntu-latest
     strategy:
@@ -66,7 +75,7 @@ jobs:
             tests/scripts,
           ]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # REQ-PLATFORM-070: the checkout step the dev setup runs too. It reads the `checkout`
       # entries of .artalized/dependencies.json and clones each referenced repository at its
@@ -91,7 +100,7 @@ jobs:
       - name: Install uv
         # Pinned to the exact release: astral-sh/setup-uv does not currently publish a
         # floating major-version tag past v7, even though v10.0.1 is its latest release.
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           enable-cache: true
 
@@ -105,7 +114,7 @@ jobs:
 
       - name: Upload coverage data
         if: always() && contains(fromJSON('["pipeline","server","cli","mock"]'), matrix.component)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coverage-data-${{ matrix.component }}
           path: .coverage-data/.coverage.${{ matrix.component }}
@@ -120,15 +129,15 @@ jobs:
   # Combines the per-component coverage data, publishes the Markdown summary to the job summary
   # and fails when the combined total is below coverage-threshold.json. Runs locally under `act`.
   coverage-gate:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
     name: Coverage gate
     needs: python-tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           enable-cache: true
 
@@ -137,7 +146,7 @@ jobs:
         run: uv sync
 
       - name: Download coverage data
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: coverage-data-*
           merge-multiple: true
@@ -151,7 +160,7 @@ jobs:
     # `uv sync` + `uv run` resolve the same locked ruff/mypy pins a developer gets, with the
     # shared root ruff.toml / mypy.ini. The format and mypy steps run even when an earlier step
     # failed so one run reports every violated check; any failing step fails the job.
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
     name: Python lint (${{ matrix.component }})
     runs-on: ubuntu-latest
     strategy:
@@ -167,10 +176,10 @@ jobs:
           - component: mock
             package: artalized_mock
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           enable-cache: true
 
@@ -194,11 +203,11 @@ jobs:
   repository-hygiene:
     # Deliberately independent of the test matrix: no `needs:`, so a hygiene failure is
     # reported even when the test jobs are skipped or fail. See doc/test.md for the local commands.
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e != 'true')
     name: Repository hygiene (conflict markers)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Scan tracked files for git conflict markers
         run: python3 scripts/check-conflict-markers.py
 
@@ -209,24 +218,24 @@ jobs:
     # REQ-CI-006: every commit the pull request adds carries a DCO Signed-off-by trailer
     # (CONTRIBUTING.md). Standalone like `repository-hygiene`: no `needs:`, so it reports
     # even when the test jobs fail. The full history is fetched so the base..head range
-    # resolves. Making it a required status check waits on REQ-CI-005 enabling CI.
+    # resolves. It is not a required status check yet.
     if: github.event_name == 'pull_request'
     name: DCO sign-off
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Check every pull request commit for a Signed-off-by trailer
         run: python3 scripts/check-dco.py "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
 
   mcp-e2e-live-llm:
-    # Never triggered by pull_request -- nightly schedule or explicit manual dispatch only.
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e == 'true')
+    # Never triggered by pull_request -- explicit manual dispatch, or nightly when turned on.
+    if: (github.event_name == 'schedule' && vars.RUN_NIGHTLY_LLM_E2E == 'true') || (github.event_name == 'workflow_dispatch' && inputs.run_llm_e2e == 'true')
     name: MCP e2e (live LLM, nightly/manual only)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # REQ-PLATFORM-070: the checkout step the dev setup runs too. It reads the `checkout`
       # entries of .artalized/dependencies.json and clones each referenced repository at its
@@ -238,7 +247,7 @@ jobs:
         run: python3 scripts/checkout-referenced-packs.py
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           enable-cache: true
 
