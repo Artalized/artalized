@@ -30,7 +30,7 @@ name: Release
 # as public.
 #
 # The changelog stamp is a pre-tag step (`scripts/release.py --version X.Y.Z
-# --stamp-changelog`, committed before tagging), so this workflow only verifies it and
+# --stamp-changelog`, committed before tagging; start-release.yml does it), so this workflow only verifies it and
 # never pushes to any branch. The full test matrix is not re-run here: ci.yml gates the
 # tagged commit, hence --skip-tests below.
 

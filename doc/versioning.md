@@ -85,5 +85,5 @@ The two axes move independently:
 
 ## Releasing
 
-Pushing a `vX.Y.Z` tag produces the release; see [release.md](release.md#cutting-a-release) for the
-steps. `vX.Y.Z` is the only release tag.
+The commits since the last release choose the next version; see
+[release.md](release.md#starting-a-release). Pushing a `vX.Y.Z` tag produces the release. `vX.Y.Z` is the only release tag.

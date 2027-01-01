@@ -1,6 +1,7 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="doc/assets/brand/artalized-logo-with-slogan-on-dark.svg"><img src="doc/assets/brand/artalized-logo-with-slogan-on-light.svg" alt="Artalized: deterministic orchestration, non-deterministic intelligence" width="420"></picture></p>
 
 <p align="center">
+  <a href="https://github.com/Artalized/artalized/actions/workflows/ci.yml?query=branch%3Amaster"><img alt="Test status" src="https://github.com/Artalized/artalized/actions/workflows/ci.yml/badge.svg?branch=master&amp;event=push"></a>
   <a href="https://artalized.com"><img alt="Website" src="https://img.shields.io/badge/website-artalized.com-DBCB9F"></a>
   <a href="doc/beta.md"><img alt="Status: public beta" src="https://img.shields.io/badge/status-public%20beta-orange"></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
