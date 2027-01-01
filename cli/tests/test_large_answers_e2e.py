@@ -38,6 +38,7 @@ from artalized_cli.client import ConnectionStatus, NotConnectedError, ServerClie
 from artalized_cli.commands import EXIT_OK, EXIT_OTHER_SERVER, runs_supervision
 from artalized_cli.commands import runs as runs_command
 from artalized_cli.config import Config
+from tests.server_thread import serve_until_stopped
 from tests.test_subcommand_runs_fix import _FAILED_RUN_ID
 from tests.test_subcommand_runs_fix import _handlers as _fix_handlers
 from tests.test_subcommand_runs_supervision import _RUN_ID, _run
@@ -67,17 +68,13 @@ def _serving(handlers: dict[str, Callable[[dict], Replies]]) -> Iterator[str]:
                     await asyncio.sleep(reply.pop("delay", 0))
                     await ws.send(json.dumps(reply))
 
-    async def boot() -> None:
+    async def boot() -> websockets.Server:
         server = await websockets.serve(answer, "127.0.0.1", 0)
         urls.append(f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}")
         ready.set()
+        return server
 
-    def serve() -> None:
-        asyncio.set_event_loop(loop)
-        loop.run_until_complete(boot())
-        loop.run_forever()
-
-    thread = threading.Thread(target=serve, daemon=True)
+    thread = threading.Thread(target=serve_until_stopped, args=(loop, boot), daemon=True)
     thread.start()
     assert ready.wait(timeout=10), "the scripted server did not start"
     try:
@@ -85,6 +82,7 @@ def _serving(handlers: dict[str, Callable[[dict], Replies]]) -> Iterator[str]:
     finally:
         loop.call_soon_threadsafe(loop.stop)
         thread.join(timeout=5)
+        assert not thread.is_alive(), "the scripted server did not stop"
 
 
 def _invoke(argv: list[str], handlers: dict) -> tuple[int, str, str]:

@@ -43,6 +43,7 @@ from artalized_cli.commands import run as run_command
 from artalized_cli.commands import runs as runs_command
 from artalized_cli.config import Config
 from artalized_cli.project_config import ProjectConfig
+from tests.server_thread import serve_until_stopped
 
 _WORKSPACE = Path("/workspace/project")
 _PROJECT_ID = "proj-1"
@@ -68,7 +69,6 @@ class _DetachableRunServer:
         self.answers: list[str] = []
         self.connections = 0
         self._loop: asyncio.AbstractEventLoop | None = None
-        self._server = None
         self._thread: threading.Thread | None = None
         self.url = ""
 
@@ -77,16 +77,15 @@ class _DetachableRunServer:
 
         def _serve() -> None:
             self._loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(self._loop)
 
-            async def _boot() -> None:
-                self._server = await websockets.serve(self._handler, "127.0.0.1", 0)
-                port = self._server.sockets[0].getsockname()[1]
+            async def _boot() -> websockets.Server:
+                server = await websockets.serve(self._handler, "127.0.0.1", 0)
+                port = server.sockets[0].getsockname()[1]
                 self.url = f"ws://127.0.0.1:{port}"
                 ready.set()
+                return server
 
-            self._loop.run_until_complete(_boot())
-            self._loop.run_forever()
+            serve_until_stopped(self._loop, _boot)
 
         self._thread = threading.Thread(target=_serve, daemon=True)
         self._thread.start()
