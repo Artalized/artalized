@@ -1484,8 +1484,8 @@ def _run_patched_rerun(
     do -- no node or re-run supplied, or no copy at the node's run-scoped
     location -- so the caller proceeds exactly as before. A copy carrying a path
     the node may not replace is refused before anything runs. A re-run that
-    succeeds is trusted on the node's own success and output validation (the
-    deterministic proof ADR 0008 names), so it never consults the confidence
+    succeeds is trusted on the node's own success and output validation (a
+    deterministic proof), so it never consults the confidence
     gate. A re-run that fails is reported back un-recovered; the caller still
     lets the skill's own candidate output meet the confidence gate, as it did
     before a patched copy could exist.

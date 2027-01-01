@@ -14,7 +14,7 @@
 
 """Run-scoped patched copy of a failed node's own assets (REQ-PIPELINE-097).
 
-ADR 0008 (pack self-repair) lets a repair write a patched copy of a failing
+Pack self-repair lets a repair write a patched copy of a failing
 node's script or prompt file, ``context.md``, ``contract.json`` or one of its
 helper scripts (REQ-PIPELINE-099) and have the engine re-run the node from it. The copy lives under
 ``<config_root>/runs/<run_id>/patched/<node_id>/`` -- never in the installed

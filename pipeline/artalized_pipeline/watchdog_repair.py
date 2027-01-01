@@ -17,8 +17,7 @@
 A ``watchdog:`` block may bind a pipeline instead of a skill. The engine starts
 that pipeline as a nested run inside the recovery cycle and hands it the failed
 node's evidence as pipeline inputs, so a repair pipeline never has to read the
-engine's state to learn what failed or where its patch must go. ADR 0008 (pack
-self-repair) describes the flow this serves.
+engine's state to learn what failed or where its patch must go.
 
 This module owns three things and nothing else:
 
