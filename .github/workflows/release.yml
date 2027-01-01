@@ -71,8 +71,9 @@ jobs:
           result=""
           while [[ "$result" != completed* ]]; do
             [ -z "$result" ] || sleep 60
+            # A call that fails is tried again a minute later, until the time limit of this step.
             result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push" \
-              --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"')
+              --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"') || result="unknown"
             echo "CI on $GITHUB_SHA: $result"
           done
           [ "$result" = "completed success" ]
