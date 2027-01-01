@@ -252,7 +252,7 @@ def bumped_version_files(repo_root: Path = _REPO_ROOT) -> list[str]:
     paths.extend(f"{component}/pyproject.toml" for component in release._COMPONENTS)
     paths.extend(
         str(manifest.relative_to(repo_root))
-        for manifest in release.first_party_pack_manifests(repo_root)
+        for manifest in release.pack_range_manifests(repo_root)
     )
     return paths
 

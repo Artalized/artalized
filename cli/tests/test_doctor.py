@@ -47,6 +47,7 @@ from artalized_cli.commands.doctor import (
 )
 from artalized_cli.config import Config
 from artalized_pipeline import host_claude_session
+from artalized_pipeline.config_root import bind_config_root, unbind_config_root
 from artalized_pipeline.python_prerequisite import PythonPrerequisite
 
 _RUNNING_VERSION = "0.1.0"
@@ -212,6 +213,20 @@ class TestCheckDeploymentState:
         assert result.passed is False
         assert "missing" in result.detail
         assert f"artalized-engine deploy {tmp_path}" in result.detail
+
+    def test_the_remediation_names_a_root_outside_the_repository(
+        self, tmp_path: Path, request: pytest.FixtureRequest
+    ) -> None:
+        workspace = tmp_path / "project"
+        root = tmp_path / "owner settings" / "project"
+        _write_version(root, "0.0.1")
+        bind_config_root(workspace, root)
+        request.addfinalizer(lambda: unbind_config_root(workspace))
+
+        result = _check_deployment_state(workspace, _RUNNING_VERSION)
+
+        assert "outdated" in result.detail
+        assert f"artalized-engine --config-root '{root}' deploy {workspace}" in result.detail
 
     def test_reports_fail_with_remediation_on_outdated(self, tmp_path: Path) -> None:
         _write_version(tmp_path / ".artalized", "0.0.1")

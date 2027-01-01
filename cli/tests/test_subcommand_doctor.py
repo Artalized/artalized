@@ -72,7 +72,7 @@ def _factory_for(client) -> Callable[[Config], object]:
 def _write_valid_workspace(root: Path, *, declared_packs: list[str] | None = None) -> None:
     artalized_dir = root / ".artalized"
     artalized_dir.mkdir(parents=True)
-    (artalized_dir / "VERSION").write_text("0.1.0\n")
+    (artalized_dir / "VERSION").write_text(f"{doctor_command._running_artalized_version()}\n")
     if declared_packs is not None:
         (artalized_dir / "dependencies.json").write_text(json.dumps({"packs": declared_packs}))
         for name in declared_packs:

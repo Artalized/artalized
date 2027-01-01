@@ -64,6 +64,7 @@ from artalized_server.runner import PipelineRunner
 from artalized_server.scheduler import Scheduler
 from artalized_server.state import Draft, HitLItem, HitLStatus, ThreadType
 from artalized_server.store import SQLiteStateStore
+from artalized_server.workspace_config import EXPECTED_ARTALIZED_VERSION
 from artalized_server.workspace_deployer import DeployerError, SubprocessWorkspaceDeployer
 from tests.held_call import GIVE_UP_SECONDS, HeldCall
 from tests.legacy_audit_rows import insert_audit_verdict, record_audit_cost, upsert_run_audit
@@ -147,7 +148,7 @@ class FakeWorkspaceDeployer:
         artalized.mkdir(exist_ok=True)
         (artalized / "schemas").mkdir(exist_ok=True)
         (artalized / "scripts").mkdir(exist_ok=True)
-        (artalized / "VERSION").write_text("0.1.0\n")
+        (artalized / "VERSION").write_text(f"{EXPECTED_ARTALIZED_VERSION}\n")
         (artalized / "schemas" / "pipeline.schema.json").write_text("{}")
         (artalized / "scripts" / "check-version.sh").write_text("#!/bin/sh\n")
 
@@ -6284,7 +6285,7 @@ async def test_add_project_partially_generated_config_is_still_refused_as_corrup
     artalized = workspace / ".artalized"
     (artalized / "packs" / "demo").mkdir(parents=True)
     (artalized / "packs" / "demo" / "manifest.json").write_text('{"name": "demo"}')
-    (artalized / "VERSION").write_text("0.1.0\n")
+    (artalized / "VERSION").write_text(f"{EXPECTED_ARTALIZED_VERSION}\n")
     pre_snapshot = _snapshot_tree(workspace)
 
     async with await _connect(api) as ws:

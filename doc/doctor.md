@@ -72,8 +72,9 @@ text as a warning. Needs no server and no workspace.
 
 Classifies `.artalized/` as `missing`, `corrupt` (unreadable `VERSION`, `dependencies.json` or a
 pack `manifest.json`), `outdated` (`VERSION` differs from the running Artalized) or `valid`.
-PASS: `valid`. FAIL: names the state and the reason. Remedy: run
-`artalized-engine deploy <workspace>` to (re)provision `.artalized/`.
+PASS: `valid`. FAIL: names the state and the reason. Remedy: run the
+`artalized-engine deploy` command it prints to (re)provision `.artalized/`. A project that keeps its
+settings outside the repository gets that folder in the command, as `--config-root`.
 
 ### declared-packs
 

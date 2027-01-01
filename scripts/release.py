@@ -251,6 +251,16 @@ def first_party_pack_manifests(repo_root: Path = _REPO_ROOT) -> list[Path]:
     )
 
 
+def pack_range_manifests(repo_root: Path = _REPO_ROOT) -> list[Path]:
+    """Return every manifest whose compatibility range follows the platform version.
+
+    Besides the shipped packs that is the authoring template: a pack made from it must install on
+    the platform it came with. Its own version stays the starting value for the new pack.
+    """
+    template = repo_root / _PACK_SOURCE_DIRNAME / "_templates" / "manifest.json"
+    return first_party_pack_manifests(repo_root) + ([template] if template.is_file() else [])
+
+
 def read_pack_version(manifest_path: Path) -> str:
     content = manifest_path.read_text(encoding="utf-8")
     match = _MANIFEST_VERSION_LINE_RE.search(content)
@@ -413,6 +423,7 @@ def find_version_drift(repo_root: Path = _REPO_ROOT) -> list[str]:
         declared = read_pack_version(manifest)
         if declared != source:
             drift.append(f"{manifest}: declares version {declared}, {_VERSION_SOURCE_FILENAME} is {source}")
+    for manifest in pack_range_manifests(repo_root):
         declared_range = read_pack_range(manifest)
         if declared_range != expected_range:
             drift.append(
@@ -465,6 +476,7 @@ def bump_all(version: str, repo_root: Path = _REPO_ROOT) -> None:
     version_range = pre_1_0_range(version)
     for manifest in manifests:
         write_pack_version(manifest, version)
+    for manifest in pack_range_manifests(repo_root):
         write_pack_range(manifest, version_range)
     distributions = ", ".join(_DISTRIBUTION_NAMES[c] for c in _COMPONENTS)
     print(f"Bumped {distributions} and {len(manifests)} first-party pack manifests to {version}.")

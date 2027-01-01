@@ -1,12 +1,12 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
     "python_full_version >= '3.12.7' and python_full_version < '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12.7' and python_full_version < '3.15' and sys_platform != 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.12.7' and sys_platform == 'emscripten'",
-    "python_full_version < '3.12' or (python_full_version >= '3.12' and python_full_version < '3.12.7' and sys_platform != 'emscripten')",
+    "(python_full_version < '3.12.7' and sys_platform != 'emscripten') or (python_full_version < '3.12' and sys_platform == 'emscripten')",
 ]
 
 [[package]]
@@ -46,7 +46,7 @@ resolution-markers = [
     "python_full_version >= '3.12.7' and python_full_version < '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12.7' and python_full_version < '3.15' and sys_platform != 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.12.7' and sys_platform == 'emscripten'",
-    "python_full_version < '3.12' or (python_full_version >= '3.12' and python_full_version < '3.12.7' and sys_platform != 'emscripten')",
+    "(python_full_version < '3.12.7' and sys_platform != 'emscripten') or (python_full_version < '3.12' and sys_platform == 'emscripten')",
 ]
 dependencies = [
     { name = "idna" },
@@ -74,7 +74,7 @@ wheels = [
 
 [[package]]
 name = "artalized-cli"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "../cli" }
 dependencies = [
     { name = "artalized-pipeline" },
@@ -121,12 +121,12 @@ dev = [
 
 [[package]]
 name = "artalized-packs"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "../packs-dist" }
 
 [[package]]
 name = "artalized-pipeline"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "../pipeline" }
 dependencies = [
     { name = "anthropic" },
@@ -163,7 +163,7 @@ dev = [
 
 [[package]]
 name = "artalized-server"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "artalized-packs" },

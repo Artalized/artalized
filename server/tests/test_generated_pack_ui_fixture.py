@@ -57,6 +57,7 @@ _FIXTURE_PATH = (
 
 
 _FIXED_GENERATION_KEY = "0" * 32
+_FIXED_RELEASE_FIELDS = {"version": "0.1.0", "supported_artalized_version": ">=0.1.0, <0.2.0"}
 
 
 def _machine_independent(entry: dict) -> dict:
@@ -64,8 +65,12 @@ def _machine_independent(entry: dict) -> dict:
 
     The generator's traceback carries paths and line numbers; its error keeps its fixed prefix
     and the failure line, which is what a user reads. The generation key hashes the generating
-    extension's files, so it changes whenever a file of the reference pack does.
+    extension's files, so it changes whenever a file of the reference pack does. The version and its
+    range follow the platform's, so they change with every release.
     """
+    for field, fixed_value in _FIXED_RELEASE_FIELDS.items():
+        if entry.get(field) is not None:
+            entry = {**entry, field: fixed_value}
     if entry["generation_key"] is not None:
         entry = {**entry, "generation_key": _FIXED_GENERATION_KEY}
     error = entry["generation_error"]
