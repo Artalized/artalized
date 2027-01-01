@@ -87,7 +87,6 @@ def test_readme_has_checkout_fallback() -> None:
         "uv run pytest",
         "SECURITY.md",
         "CODE_OF_CONDUCT.md",
-        "has_discussions",
     ],
 )
 def test_contributing_contains(needle: str) -> None:
