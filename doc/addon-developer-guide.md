@@ -13,10 +13,10 @@ Artalized -- see the root [`LICENSE`](../LICENSE). You may build against it free
 terms.
 
 The worked example throughout is **Branch Atlas**, the first add-on: a Flutter application that
-renders a git branch graph from a server-side pack and triggers integration pipelines. **Branch
-Atlas is in development and not yet released: no manifest or download of it is published.** Its
-identifiers, commands and file names below are worked examples — replace them with your own
-add-on's, and write your own manifest as [step 2](#2-declare-a-manifest) shows. The platform
+renders a git branch graph from a server-side pack and triggers integration pipelines. Its source is
+at [Artalized/branch-atlas](https://github.com/Artalized/branch-atlas). Its identifiers,
+commands and file names below are worked examples — replace them with your own add-on's, and write
+your own manifest as [step 2](#2-declare-a-manifest) shows. The platform
 carries no Branch Atlas code; an add-on ships in its own repository, built only against this
 contract.
 

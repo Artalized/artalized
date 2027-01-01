@@ -5,8 +5,9 @@ Branch Atlas is the worked example — running against a real project. It is a d
 not a description of current behavior: the last section states plainly which steps work today
 and which are not built yet.
 
-Branch Atlas is the first add-on. It is in development and not yet released: no manifest or
-download of it is published. Its identifiers, commands and file names below are worked examples —
+Branch Atlas is the first add-on. Its source is at
+[Artalized/branch-atlas](https://github.com/Artalized/branch-atlas). Its identifiers, commands and
+file names below are worked examples —
 replace them with your own add-on's, and supply your own manifest, written as the developer
 guide's [Declare a manifest](addon-developer-guide.md#2-declare-a-manifest) step shows.
 

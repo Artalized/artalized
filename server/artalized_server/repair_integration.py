@@ -16,7 +16,7 @@
 
 A pipeline whose `watchdog:` block names an `integration` pipeline marks the node run it
 recovered with a proven repair by recording `repair_finding` in that node run's
-`output_detail` (the engine's half). This module is the server's half, ADR 0008 flow step 4:
+`output_detail` (the engine's half). This module is the server's half:
 once the recovering run has ended, it starts the named integration pipeline as a run of its
 own, passing it only `finding_path`.
 

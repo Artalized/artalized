@@ -149,8 +149,8 @@ manifest is a **request, never a grant**: the server validates and stores it so 
 read what the add-on asked for next to what it actually holds, and grants remain an explicit
 operator action. No code path derives a grant from a manifest.
 
-The example below is the manifest of Branch Atlas, the first add-on. Branch Atlas is in development
-and not yet released: no manifest or download of it is published. Its identifiers and file names
+The example below is the manifest of Branch Atlas, the first add-on. Its source is at
+[Artalized/branch-atlas](https://github.com/Artalized/branch-atlas). Its identifiers and file names
 in this document are worked examples — replace them with your own add-on's, and write your own
 manifest as described here and in the developer guide's
 [Declare a manifest](addon-developer-guide.md#2-declare-a-manifest) step.
