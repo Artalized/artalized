@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- **Dependency security updates.** The server and pipeline lock newer releases of `cryptography`, `pyasn1`, `certifi` and `urllib3`.
 - **Exercises in a busy engine.** Measuring a pipeline from one of its steps no longer fails when the engine has more than about a thousand files open.
 
 ## 0.1.0 - 2027-01-01
