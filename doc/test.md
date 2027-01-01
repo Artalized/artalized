@@ -14,8 +14,8 @@ installed from the published `artalized` package), and its MCP-driven runtime ve
 documented in that repository's `doc/test.md`. Nothing in this repository builds or tests the
 client.
 
-**The `ci.yml` workflow runs on GitHub only where Actions is enabled for the repository**, so run
-every gate below locally. Each runner exits with a status code that CI can use. The same applies to the
+**GitHub runs the `ci.yml` workflow in the public repository**, on every pull request and on every
+push to `master`. Every gate below also runs locally, so you can find a failure before you push. Each runner exits with a status code that CI can use. The same applies to the
 `repository-hygiene` job (the conflict-marker check): run it locally with
 `python3 scripts/check-conflict-markers.py`, and its own pytest coverage with `cd tests/scripts && uv run pytest -q`. The coverage gate
 (REQ-CI-003) runs locally with `python3 scripts/coverage_gate.py`.
@@ -219,14 +219,13 @@ regular install first on `PATH` instead of relying on the interpreter that runs 
 
 ## Related documentation
 
-- [../.github/workflows/ci.yml](../.github/workflows/ci.yml) — the per-pull-request CI workflow
-  that would run the Python pytest matrix described above;
-  `server/tests/integration/test_mcp_e2e.py` (a live-LLM suite) is wired there for a nightly schedule or manual dispatch only, never a routine PR, with `ARTALIZED_RUN_REAL_MODEL_E2E=1` set. The
-  workflow also carries a standalone `repository-hygiene` job (the conflict-marker scan)
-  that is independent of the test matrix, so it still reports a failure
-  when the test jobs are skipped or fail.
-  **The workflow is currently disabled on GitHub** — a PR shows no check at all, and every suite
-  above is run locally instead
+- [../.github/workflows/ci.yml](../.github/workflows/ci.yml) — the CI workflow that runs the Python
+  test matrix described above on every pull request and every push to `master`.
+  `server/tests/integration/test_mcp_e2e.py` (a live-LLM suite) never runs there on its own: start it
+  by hand with `run_llm_e2e`, or set the repository variable `RUN_NIGHTLY_LLM_E2E` to `true` for a
+  nightly run. Both need the secret `ANTHROPIC_API_KEY`. The standalone `repository-hygiene` job (the
+  conflict-marker scan) is independent of the test matrix, so it still reports a failure when the
+  test jobs are skipped or fail
 - [troubleshoot.md](troubleshoot.md) — environment/tooling problems
 - [demo/README.md](../demo/README.md) — demo project layout and the e2e runner usage
 - [demo.md](demo.md) — per-pipeline reference (purpose, topology, nodes)
