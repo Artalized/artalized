@@ -385,8 +385,10 @@ class ExerciseBroker:
     @staticmethod
     def _caller_left(connection: socket.socket) -> bool:
         """Wait a moment for the caller to close the connection; it sends nothing more."""
-        readable, _, _ = select.select([connection], [], [], _CLIENT_POLL_SECONDS)
-        return bool(readable) and connection.recv(1) == b""
+        # select.select() refuses a file descriptor from 1024 up, which a busy process reaches.
+        poller = select.poll()
+        poller.register(connection, select.POLLIN)
+        return bool(poller.poll(_CLIENT_POLL_SECONDS * 1000)) and connection.recv(1) == b""
 
 
 def _content(stream: Any) -> str:

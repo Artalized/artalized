@@ -1,3 +1,9 @@
+## Unreleased
+
+### Fixes
+
+- **Exercises in a busy engine.** Measuring a pipeline from one of its steps no longer fails when the engine has more than about a thousand files open.
+
 ## 0.1.0 - 2027-01-01
 
 ### Features
